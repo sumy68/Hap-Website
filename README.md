@@ -36,5 +36,33 @@ Betrifft `datenschutz/index.html`. Der sichtbare Text trifft zu diesen Punkten b
 - Verwaltung: `workshop/admin.php` (Passwort aus der Config): Zahlungsdatum, anwesend, storniert, Nachforderung Frühbucher, Teilnahmebescheinigungen drucken und mailen.
 - Zahlungslink aus der Mail: `workshop/zahlen.php` berechnet den Betrag beim Klick (bis 13.12. Frühbucherpreis, danach regulär).
 - Lokal testen: in einer Kopie `mail_mode => 'log'` (Mails als .eml in `_data/mail-log/`) und `today_override` setzen, dann `php -d opcache.enable=0 -S 127.0.0.1:8765`.
-- Navigationslink und Startseiten-Hinweis haben `data-show-until="2026-12-25"` und verschwinden ab 26.12.2026 automatisch (`main.js`).
+- Der Startseiten-Hinweis hat `data-show-until="2026-12-25"` und verschwindet ab 26.12.2026 automatisch (`main.js`). Im Menü steht der Workshop unter „Veranstaltungen“.
 - Bibliotheken lokal eingebunden: tFPDF 1.34 (FPDF mit Unicode, DejaVu-Schrift) und PHPMailer 7.4.1 in `workshop/lib/`. PHP ab 8.1.
+
+## Veranstaltungen (`/veranstaltungen/`)
+
+Der Menüpunkt „Veranstaltungen“ ist fest. Die Seite liest `veranstaltungen.json` im Seiten-Root und zeigt die Termine sortiert nach Datum. Termine nach `anzeigen_bis` blendet sie automatisch aus (Datum Europe/Berlin). Gibt es keine Termine, erscheint „Aktuell sind keine Veranstaltungen geplant.“ mit Hinweis auf Instagram.
+
+Neue Veranstaltung eintragen: in `veranstaltungen.json` einen weiteren Block in die Liste einfügen (Komma zwischen den Blöcken nicht vergessen):
+
+```json
+{
+  "titel": "Titel der Veranstaltung",
+  "untertitel": "Workshop mit …",
+  "datum": "2027-03-14",
+  "uhrzeit": "10:00–14:00 Uhr",
+  "ort": "HappINess e. V., Münzbergstr. 8, 85049 Ingolstadt",
+  "referent": "Name",
+  "preis_text": "25 € · Mitglieder 15 €",
+  "link": "/neue-seite/",
+  "bild": "",
+  "anzeigen_bis": "2027-03-14"
+}
+```
+
+- `datum` und `anzeigen_bis` immer als `JJJJ-MM-TT`. Fehlt `anzeigen_bis`, gilt `datum`.
+- `link`: Pfad ab Seiten-Root (z. B. `/workshop/`) oder volle URL. Ohne `link` hat die Karte keinen Button.
+- `bild` (optional): Pfad ab Seiten-Root, z. B. `/assets/veranstaltungen/workshop-ingolstadt.jpg` (SEO-sprechender Dateiname). Leer lassen für keine Abbildung.
+- Leere Felder (`""`) werden nicht angezeigt.
+- Die statische Karte im `<noscript>`-Block und das JSON-LD in `veranstaltungen/index.html` zeigen den Workshop 25.12.2026; bei einem neuen Haupttermin dort mit anpassen.
+- `.deploy/build.sh` prüft, ob die Datei gültiges JSON ist. Danach `veranstaltungen.json` per FTP hochladen.

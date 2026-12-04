@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Veranstaltungen in Ingolstadt – Workshops und Seminare | HappINess e. V.</title>
+    <meta
+      name="description"
+      content="Veranstaltungen von HappINess e. V. in Ingolstadt: aktuelle Workshops, Seminare und Treffen mit Datum, Uhrzeit, Ort und Online-Anmeldung."
+    />
+    <link rel="canonical" href="https://happiness-ev.com/veranstaltungen/" />
+    <link rel="stylesheet" href="../style.css?v=3" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": "Workshop „İlişkilerde Denge, Yaşamda Güç“",
+        "description": "Workshop mit Serhat Yabancı bei HappINess e. V. in Ingolstadt.",
+        "startDate": "2026-12-25T11:00:00+01:00",
+        "endDate": "2026-12-25T17:00:00+01:00",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "eventStatus": "https://schema.org/EventScheduled",
+        "url": "https://happiness-ev.com/workshop/",
+        "location": {
+          "@type": "Place",
+          "name": "HappINess e. V.",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Münzbergstr. 8",
+            "postalCode": "85049",
+            "addressLocality": "Ingolstadt",
+            "addressCountry": "DE"
+          }
+        },
+        "performer": { "@type": "Person", "name": "Serhat Yabancı" },
+        "organizer": { "@type": "Organization", "name": "HappINess e. V.", "url": "https://happiness-ev.com/" },
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Frühbucherpreis",
+            "price": "139.50",
+            "priceCurrency": "EUR",
+            "validThrough": "2026-12-13T23:59:59+01:00",
+            "url": "https://happiness-ev.com/workshop/"
+          },
+          {
+            "@type": "Offer",
+            "name": "Regulärer Preis",
+            "price": "155.00",
+            "priceCurrency": "EUR",
+            "validFrom": "2026-12-14T00:00:00+01:00",
+            "url": "https://happiness-ev.com/workshop/"
+          }
+        ]
+      }
+    </script>
+  </head>
+
+  <body>
+    <div id="site-header"></div>
+
+    <main class="section ev-page">
+      <div class="container ws-narrow">
+        <section class="ws-intro">
+          <h1 class="ws-title">Veranstaltungen</h1>
+          <p class="ws-lead">
+            Workshops, Seminare und Treffen von HappINess e.&nbsp;V. in Ingolstadt –
+            hier findest du alle kommenden Termine.
+          </p>
+        </section>
+
+        <section class="ws-block" aria-labelledby="ev-liste-title">
+          <h2 id="ev-liste-title" class="sr-only">Kommende Veranstaltungen</h2>
+
+          <!-- Wird per JS aus veranstaltungen.json befüllt -->
+          <ul class="ev-grid" data-ev-list hidden></ul>
+
+          <div class="ev-empty" data-ev-empty hidden>
+            <p data-ev-empty-text>Aktuell sind keine Veranstaltungen geplant.</p>
+            <p>
+              Neue Termine kündigen wir auch auf Instagram an:
+              <a class="ev-insta" href="https://www.instagram.com/happiness_ev_/" target="_blank" rel="noopener">@happiness_ev_</a>
+            </p>
+          </div>
+
+          <noscript>
+            <ul class="ev-grid">
+              <li>
+                <article class="pillar ev-card">
+                  <p class="ev-date">
+                    <time datetime="2026-12-25">
+                      <span class="ev-date__day">25</span>
+                      <span class="ev-date__rest">Dezember 2026<br />Freitag</span>
+                    </time>
+                  </p>
+                  <h3 class="ev-card__name">İlişkilerde Denge, Yaşamda Güç</h3>
+                  <p class="ev-card__sub">Workshop mit Serhat Yabancı</p>
+                  <dl class="ev-meta">
+                    <div><dt>Uhrzeit</dt><dd><span class="nowrap">11:00–17:00 Uhr</span></dd></div>
+                    <div><dt>Ort</dt><dd>HappINess e.&nbsp;V., Münzbergstr.&nbsp;8, <span class="nowrap">85049 Ingolstadt</span></dd></div>
+                    <div><dt>Referent</dt><dd>Serhat Yabancı</dd></div>
+                    <div><dt>Preis</dt><dd><span class="nowrap">139,50&nbsp;€</span> Frühbucher bis <span class="nowrap">13.12.&nbsp;·</span> danach <span class="nowrap">155&nbsp;€</span></dd></div>
+                  </dl>
+                  <a class="btn btn-primary ev-card__cta" href="../workshop/">Details und Anmeldung</a>
+                </article>
+              </li>
+            </ul>
+          </noscript>
+        </section>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="../main.js?v=3"></script>
+    <script src="veranstaltungen.js?v=2" defer></script>
+  </body>
+</html>

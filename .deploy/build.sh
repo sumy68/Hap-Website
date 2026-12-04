@@ -29,12 +29,17 @@ cp "$ROOT/.deploy/.htaccess" "$ROOT/.deploy/404.html" "$OUT/"
 mkdir -p "$OUT/_data"
 printf 'Require all denied\n' > "$OUT/_data/.htaccess"
 rm -f "$OUT/workshop/config.php"
-for required in workshop/index.html workshop/anmelden.php workshop/admin.php workshop/status.php workshop/.htaccess _data/.htaccess; do
+for required in workshop/index.html workshop/anmelden.php workshop/admin.php workshop/status.php workshop/.htaccess _data/.htaccess \
+  veranstaltungen/index.html veranstaltungen/veranstaltungen.js veranstaltungen.json; do
   [ -f "$OUT/$required" ] || { echo "Fehlt im Paket: $required" >&2; exit 1; }
 done
 if find "$OUT" -name 'config.php' | grep -q .; then
   echo "Abbruch: config.php darf nicht ins Paket" >&2; exit 1
 fi
+
+# Veranstaltungen: JSON muss gültig sein, sonst bleibt die Seite leer
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); assert isinstance(d, list)' "$OUT/veranstaltungen.json" \
+  || { echo "Abbruch: veranstaltungen.json ist kein gültiges JSON (Liste)" >&2; exit 1; }
 
 find "$OUT" -type d -exec chmod 755 {} +
 find "$OUT" -type f -exec chmod 644 {} +
