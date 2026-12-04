@@ -1,5 +1,5 @@
 /* =========================
-   Workshop-Seite: Preis nach Datum, Anmeldestatus, Flyer, Formular
+   Workshop-Seite: Preis nach Datum, Anmeldestatus, Flyer, Formular, Zahlungsart
    Der Server (status.php) hat Vorrang; ohne PHP (z. B. GitHub-Vorschau)
    rechnet die Seite mit denselben Daten selbst.
 ========================= */
@@ -138,6 +138,20 @@
     });
   }
 
+  /** PayPal nur anbieten, wenn der Server es meldet; sonst Überweisung vorauswählen */
+  function renderPayment(paypalAvailable) {
+    const option = $("[data-ws-pay-paypal]");
+    const transfer = $("[data-ws-pay-transfer]");
+    if (!option || !transfer) return;
+    const radio = option.querySelector("input");
+    option.hidden = !paypalAvailable;
+    radio.disabled = !paypalAvailable;
+    if (!paypalAvailable) {
+      radio.checked = false;
+      transfer.checked = true;
+    }
+  }
+
   async function init() {
     initForm();
     const local = localStatus();
@@ -149,6 +163,7 @@
     renderPrice(status);
     renderState(status.state);
     showFlyer(server ? Boolean(server.flyer) : null);
+    renderPayment(Boolean(server && server.paypal));
   }
 
   init();

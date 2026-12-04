@@ -8,7 +8,7 @@ ZIP="$ROOT/happiness-website.zip"
 
 # Auf keiner Seite sichtbar referenzierte Dateien (Originale, ausgeblendete Team-Fotos)
 UNUSED_ASSETS='^assets/(about/handabdruecke\.png|about/hero-event\.(jpg|webp)|about/hero-(gruppe-original\.png|rot-original\.jpg)|about/mission\.jpg|events/cay-poster\.jpg|spenden/spende-1-rot-original\.jpg|spenden/spenden-header\.png|team/.*)$'
-REPO_ONLY='^(\.deploy/|\.gitignore$|README\.md$|CNAME$|workshop/config(\.example)?\.php$)'
+REPO_ONLY='^(\.deploy/|\.gitignore$|README\.md$|CNAME$|tests/|workshop/config(\.example)?\.php$)'
 
 cd "$ROOT"
 rm -rf "$OUT" "$ZIP"
@@ -30,6 +30,8 @@ mkdir -p "$OUT/_data"
 printf 'Require all denied\n' > "$OUT/_data/.htaccess"
 rm -f "$OUT/workshop/config.php"
 for required in workshop/index.html workshop/anmelden.php workshop/admin.php workshop/status.php workshop/.htaccess _data/.htaccess \
+  workshop/bezahlen.php workshop/bezahlen.js workshop/create-order.php workshop/capture-order.php workshop/paypal-webhook.php \
+  workshop/inc/paypal.php workshop/inc/paypal_config.php workshop/inc/invoice.php \
   veranstaltungen/index.html veranstaltungen/veranstaltungen.js veranstaltungen.json; do
   [ -f "$OUT/$required" ] || { echo "Fehlt im Paket: $required" >&2; exit 1; }
 done

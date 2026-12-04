@@ -9,7 +9,7 @@
       content="Workshop „İlişkilerde Denge, Yaşamda Güç“ mit Serhat Yabancı am 25.12.2026 in Ingolstadt: Beziehungen im Gleichgewicht, Selbstwert stärken, gesunde Grenzen setzen. Jetzt online anmelden."
     />
     <link rel="canonical" href="https://happiness-ev.com/workshop/" />
-    <link rel="stylesheet" href="../style.css?v=3" />
+    <link rel="stylesheet" href="../style.css?v=4" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -235,6 +235,25 @@
                   </div>
                 </fieldset>
 
+                <fieldset class="ws-uploads ws-payment">
+                  <legend>Zahlungsart</legend>
+                  <!-- PayPal nur, wenn auf dem Server eingerichtet (status.php) -->
+                  <label class="ws-check ws-pay-option" data-ws-pay-paypal hidden>
+                    <input type="radio" name="zahlungsart" value="paypal" required disabled />
+                    <span>
+                      <strong>PayPal (sofort bezahlen)</strong>
+                      <small>Du zahlst direkt nach der Anmeldung, die Rechnung kommt gleich danach per E-Mail.</small>
+                    </span>
+                  </label>
+                  <label class="ws-check ws-pay-option">
+                    <input type="radio" name="zahlungsart" value="ueberweisung" required data-ws-pay-transfer />
+                    <span>
+                      <strong>Überweisung</strong>
+                      <small>Die Rechnung mit Zahlungsziel und Bankverbindung kommt sofort per E-Mail.</small>
+                    </span>
+                  </label>
+                </fieldset>
+
                 <!-- Honeypot: für Menschen unsichtbar -->
                 <div class="ws-hp" aria-hidden="true">
                   <label for="ws-website">Website</label>
@@ -255,8 +274,9 @@
                 </button>
 
                 <p class="ws-fine">
-                  Nach dem Absenden bekommst du deine Buchungsbestätigung mit
-                  Zahlungsinfos per E-Mail. Deine Angaben und Dokumente nutzen wir
+                  Bei Überweisung bekommst du nach dem Absenden sofort deine
+                  Rechnung per E-Mail. Bei PayPal geht es direkt weiter zur
+                  Zahlung, die Rechnung kommt nach der Zahlung. Deine Angaben und Dokumente nutzen wir
                   nur für die Durchführung des Workshops – mehr dazu in der
                   <a href="../datenschutz">Datenschutzerklärung</a>.
                 </p>
@@ -274,11 +294,16 @@
               <p>
                 10 % Frühbucherrabatt bei Anmeldung und Zahlung bis
                 einschließlich 13.12.2026: <span class="nowrap">139,50&nbsp;€</span>
-                statt <span class="nowrap">155,00&nbsp;€</span>. Geht die Zahlung
-                erst später ein, gilt der reguläre Preis – die Differenz von
+                statt <span class="nowrap">155,00&nbsp;€</span>.
+                <strong>Überweisung:</strong> Die Rechnung kommt sofort nach der
+                Anmeldung. Bei Anmeldung bis 13.12.2026 ist sie bis
+                <span class="nowrap">13.12.2026</span> zahlbar; geht die Zahlung
+                später ein, gilt der reguläre Preis und die Differenz von
                 <span class="nowrap">15,50&nbsp;€</span> wird nachgefordert. Bei
-                Anmeldung ab dem 14.12.2026 ist die Gebühr sofort fällig. Bezahlen
-                kannst du per Überweisung oder PayPal; dein Platz ist nach
+                Anmeldung ab dem 14.12.2026 ist die Rechnung innerhalb von 7 Tagen
+                fällig, spätestens bis <span class="nowrap">23.12.2026</span>.
+                <strong>PayPal:</strong> Du bezahlst direkt nach der Anmeldung, die
+                Rechnung kommt sofort nach der Zahlung. Dein Platz ist nach
                 Zahlungseingang fest reserviert.
               </p>
             </details>
@@ -332,7 +357,7 @@
     </main>
 
     <div id="site-footer"></div>
-    <script src="../main.js?v=3"></script>
-    <script src="workshop.js?v=2" defer></script>
+    <script src="../main.js?v=4"></script>
+    <script src="workshop.js?v=3" defer></script>
   </body>
 </html>

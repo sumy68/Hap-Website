@@ -30,7 +30,10 @@ return [
     'early_bird_until'   => '2026-12-13',   // einschließlich
     'registration_close' => '2026-12-24',   // ab diesem Tag (00:00 Uhr) geschlossen
     'max_participants'   => 0,              // 0 = kein Limit
-    'invoice_prefix'     => 'WS-2026-',
+    'registration_prefix' => 'WS-2026-',   // interne Anmeldenummer WS-2026-001 …
+    'rechnung_prefix'    => 'RE-WS-2026-',  // eigener Nummernkreis der Rechnungen
+    'payment_days'       => 7,              // Überweisung ab Frühbucher-Stichtag: zahlbar in X Tagen …
+    'payment_latest'     => '2026-12-23',   // … spätestens bis zu diesem Tag
 
     // ---------- Verein ----------
     'org' => [
@@ -42,7 +45,7 @@ return [
         'email'    => 'info@happiness-ev.com',
         'web'      => 'happiness-ev.com',
         'register' => '',   // z. B. "Amtsgericht …, VR …"
-        'tax_number' => '', // leer = Dokument heißt "Buchungsbestätigung"
+        'tax_number' => '', // Steuernummer, erscheint im Rechnungsfuß (TODO falls vorhanden)
         'tax_note'   => '', // z. B. Hinweis zur Umsatzsteuerbefreiung, leer = kein Hinweis
     ],
 
@@ -53,7 +56,15 @@ return [
         'bic'    => 'XXXXXXXXXXX',
         'name'   => 'Name der Bank',
     ],
-    'paypal_email' => 'info@happiness-ev.com',
+    // PayPal Checkout (developer.paypal.com → Apps & Credentials). Leer = PayPal ausgeblendet, nur Überweisung.
+    // mode: sandbox (Test) oder live. Webhook-URL: https://happiness-ev.com/workshop/paypal-webhook.php,
+    // Event PAYMENT.CAPTURE.COMPLETED. mock = Dry-Run ohne PayPal (nur mit mail_mode 'log', nur lokal).
+    'paypal' => [
+        'mode'       => 'sandbox',
+        'client_id'  => 'TODO',
+        'secret'     => 'TODO',
+        'webhook_id' => 'TODO',
+    ],
 
     // ---------- E-Mail ----------
     'notify_email' => 'info@happiness-ev.com',     // Empfänger der Anmeldungen
@@ -73,7 +84,7 @@ return [
     // ---------- Admin ----------
     'admin_password' => '', // leer = Admin-Bereich gesperrt
 
-    // ---------- Zahlungslink (workshop/zahlen.php) ----------
+    // ---------- Signierte Zahlungslinks (workshop/bezahlen.php) ----------
     'link_secret' => '', // langer Zufallswert, z. B. php -r "echo bin2hex(random_bytes(24));"
 
     // ---------- Test ----------

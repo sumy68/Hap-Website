@@ -1,17 +1,20 @@
 <?php
 /**
  * Einfache Seite im Website-Layout (Header/Footer kommen über main.js).
- * Für Rückmeldungen von anmelden.php (Fehler, ausgebucht).
+ * Für Rückmeldungen von anmelden.php (Fehler, ausgebucht) und die Zahlungsseite.
  */
 declare(strict_types=1);
 
-function ws_render_page(string $title, string $bodyHtml, int $status = 200): never
+/** @param list<string> $scripts zusätzliche Skript-URLs (werden escaped) */
+function ws_render_page(string $title, string $bodyHtml, int $status = 200, array $scripts = []): never
 {
+    $extra = implode("\n    ", array_map(static fn(string $src): string => '<script src="' . h($src) . '" defer></script>', $scripts));
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
     header('X-Robots-Tag: noindex, nofollow');
     header('Cache-Control: no-store');
     $assetVersion = WS_ASSET_VERSION;
+    $safeTitle = h($title);
     echo <<<HTML
 <!doctype html>
 <html lang="de">
@@ -19,7 +22,7 @@ function ws_render_page(string $title, string $bodyHtml, int $status = 200): nev
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{$title} – HappINess e. V.</title>
+    <title>{$safeTitle} – HappINess e. V.</title>
     <link rel="stylesheet" href="../style.css?v={$assetVersion}" />
   </head>
   <body>
@@ -31,6 +34,7 @@ function ws_render_page(string $title, string $bodyHtml, int $status = 200): nev
     </main>
     <div id="site-footer"></div>
     <script src="../main.js?v={$assetVersion}"></script>
+    {$extra}
   </body>
 </html>
 HTML;

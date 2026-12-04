@@ -8,7 +8,7 @@ date_default_timezone_set('Europe/Berlin');
 mb_internal_encoding('UTF-8');
 
 const WS_ROOT = __DIR__ . '/..';
-const WS_ASSET_VERSION = '2'; // ?v= von style.css/main.js, mit den HTML-Dateien hochzählen
+const WS_ASSET_VERSION = '4'; // ?v= von style.css/main.js, mit den HTML-Dateien hochzählen
 
 require_once __DIR__ . '/registry.php';
 require_once __DIR__ . '/pricing.php';
@@ -95,4 +95,34 @@ function ws_site_url(): string
         $host = 'happiness-ev.com';
     }
     return ($https ? 'https' : 'http') . '://' . $host;
+}
+
+/** Basis-URL des Workshop-Ordners, z. B. https://happiness-ev.com/workshop */
+function ws_workshop_url(): string
+{
+    $dir = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/workshop/x.php'))), '/');
+    return ws_site_url() . $dir;
+}
+
+/** Präfix der internen Anmeldenummer (WS-2026-…) */
+function ws_registration_prefix(array $cfg): string
+{
+    return (string) ($cfg['registration_prefix'] ?? $cfg['invoice_prefix'] ?? 'WS-2026-');
+}
+
+/** Präfix der Rechnungsnummern (eigener Nummernkreis, RE-WS-2026-…) */
+function ws_invoice_number_prefix(array $cfg): string
+{
+    return (string) ($cfg['rechnung_prefix'] ?? 'RE-WS-2026-');
+}
+
+/** JSON-Antwort für die Zahlungs-Endpunkte */
+function ws_json(array $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex, nofollow');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
 }

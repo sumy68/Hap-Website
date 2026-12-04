@@ -11,6 +11,9 @@ final class WsRegistry
         'nr', 'angemeldet_am', 'vorname', 'nachname', 'strasse', 'plz_ort',
         'telefon', 'email', 'tarif', 'betrag', 'bezahlt_am', 'anwesend',
         'storniert', 'bescheinigung_gesendet', 'nachforderung_gesendet', 'mail_status',
+        // Zahlung und Rechnung
+        'zahlungsart', 'rechnung_nr', 'rechnung_datum', 'zahlungsziel', 'rechnung_gesendet',
+        'paypal_order_id', 'transaktion_id', 'erinnerung_gesendet',
     ];
 
     private const BOM = "\xEF\xBB\xBF";
@@ -117,6 +120,37 @@ final class WsRegistry
         return $next;
     }
 
+    /**
+     * Nächste Rechnungsnummer im eigenen Nummernkreis (z. B. RE-WS-2026-001), ohne sie zu verbrauchen.
+     * Erst commitInvoiceNumber() nach erfolgreichem append()/update() schreibt den Zähler:
+     * schlägt das Speichern fehl, entsteht keine Lücke. Nur unter Sperre aufrufen.
+     */
+    public function nextInvoiceNumber(string $prefix): string
+    {
+        $last = $this->lastInvoiceNumber($prefix);
+        return $prefix . str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /** Merkt die vergebene Rechnungsnummer im Zähler (Sicherheitsnetz). Nur unter Sperre aufrufen. */
+    public function commitInvoiceNumber(string $invoiceNr): void
+    {
+        if (preg_match('/(\d+)$/', $invoiceNr, $m)) {
+            @file_put_contents($this->dir . '/rechnung-counter.txt', (string) (int) $m[1], LOCK_EX);
+        }
+    }
+
+    private function lastInvoiceNumber(string $prefix): int
+    {
+        $counterFile = $this->dir . '/rechnung-counter.txt';
+        $last = is_file($counterFile) ? (int) trim((string) file_get_contents($counterFile)) : 0;
+        foreach ($this->all() as $row) {
+            if (str_starts_with($row['rechnung_nr'], $prefix) && preg_match('/(\d+)$/', $row['rechnung_nr'], $m)) {
+                $last = max($last, (int) $m[1]);
+            }
+        }
+        return $last;
+    }
+
     /** Nur unter Sperre aufrufen. */
     public function append(array $row): void
     {
@@ -187,7 +221,8 @@ final class WsRegistry
     /** Schutz vor Formel-Injection beim Öffnen in Excel. */
     private static function escapeCell(string $value): string
     {
-        if ($value !== '' && preg_match('/^[=@\t\r]|^[+\-](?![\d\s(])/', $value)) {
+        // Nur reine Zahlen/Telefonnummern dürfen mit + oder - beginnen
+        if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value) && !preg_match('/^[+\-]?\d[\d\s().\/\-]*$/', $value)) {
             return "'" . $value;
         }
         return $value;

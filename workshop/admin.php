@@ -1,14 +1,13 @@
 <?php
 /**
- * Workshop-Verwaltung (nicht verlinkt, noindex): Anmeldungen, bezahlt am / anwesend,
- * Nachforderungen für Frühbucher, Teilnahmebescheinigungen drucken und per Mail senden.
+ * Workshop-Verwaltung (nicht verlinkt, noindex): Anmeldungen, Zahlungsart, Rechnungen,
+ * bezahlt am / anwesend, Zahlungserinnerungen, Nachforderungen, Teilnahmebescheinigungen.
  */
 declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
-require __DIR__ . '/inc/pdf.php';
-require __DIR__ . '/inc/mailer.php';
-require __DIR__ . '/inc/mail_templates.php';
+require __DIR__ . '/inc/invoice.php';
+require __DIR__ . '/inc/paypal_config.php';
 
 const WS_LOGIN_MAX_FAILS = 5;
 const WS_LOGIN_LOCK_SECONDS = 900;
@@ -100,6 +99,13 @@ switch ($action) {
         }
         $flash = ws_admin_send_surcharges($cfg, $registry);
         break;
+    case 'reminder':
+        if (($_POST['confirm'] ?? '') !== 'ja') {
+            $flash = 'Versand abgebrochen: Bestätigung fehlt.';
+            break;
+        }
+        $flash = ws_admin_send_reminders($cfg, $registry);
+        break;
 }
 
 ws_admin_shell('Workshop-Anmeldungen', ws_admin_overview($cfg, $registry->all(), $csrf, $flash));
@@ -148,7 +154,9 @@ function ws_admin_save(WsRegistry $registry, array $post): string
                 $change[$flag] = isset($post[$flag][$nr]) ? '1' : '0';
             }
             $date = trim((string) ($post['bezahlt_am'][$nr] ?? ''));
-            if ($date === '' || ws_valid_date($date)) {
+            if ($row['transaktion_id'] !== '') {
+                // per PayPal gebucht: Zahlungsdatum kommt von PayPal und bleibt unverändert
+            } elseif ($date === '' || ws_valid_date($date)) {
                 $change['bezahlt_am'] = $date;
             } else {
                 $invalid[] = $nr;
@@ -173,7 +181,7 @@ function ws_valid_date(string $date): bool
     return $d !== false && $d->format('Y-m-d') === $date;
 }
 
-/** Offene Nachforderungen: Frühbucher ohne Zahlung bis zum Stichtag, noch nicht angeschrieben. */
+/** Offene Nachforderungen: Überweisung auf Frühbucher-Rechnung erst nach dem Stichtag, noch nicht angeschrieben. */
 function ws_admin_surcharge_due(array $cfg, array $rows): array
 {
     $now = ws_now();
@@ -222,6 +230,57 @@ function ws_admin_send_surcharges(array $cfg, WsRegistry $registry): string
     return $sent . ' Nachforderung(en) versendet.' . ($failed ? ' Fehlgeschlagen: ' . implode(', ', $failed) . ' (erneut versuchbar).' : '');
 }
 
+/** Überfällige Rechnungen ohne bisherige Erinnerung */
+function ws_admin_reminder_due(array $rows): array
+{
+    $now = ws_now();
+    return array_values(array_filter(
+        $rows,
+        static fn(array $r): bool => ws_is_overdue($r, $now) && $r['erinnerung_gesendet'] === ''
+    ));
+}
+
+function ws_admin_send_reminders(array $cfg, WsRegistry $registry): string
+{
+    @set_time_limit(300);
+    $now = ws_now();
+    $sent = 0;
+    $failed = [];
+    foreach (ws_admin_reminder_due($registry->all()) as $row) {
+        // Unter Sperre erneut prüfen und reservieren -> jede Erinnerung nur einmal
+        $claimed = $registry->locked(static function () use ($registry, $row, $now): bool {
+            $current = $registry->find($row['nr']);
+            if ($current === null || $current['erinnerung_gesendet'] !== '' || !ws_is_overdue($current, $now)) {
+                return false;
+            }
+            $registry->update([$row['nr'] => ['erinnerung_gesendet' => 'wird-gesendet']]);
+            return true;
+        });
+        if (!$claimed) {
+            continue;
+        }
+        $mail = ws_mail_reminder($cfg, $row, $now);
+        $result = ws_send_mail($cfg, $mail + [
+            'to' => $row['email'],
+            'to_name' => $row['vorname'] . ' ' . $row['nachname'],
+            'reply_to' => $cfg['org']['email'],
+            'reply_to_name' => $cfg['org']['name'],
+        ]);
+        $registry->locked(static fn() => $registry->update([
+            $row['nr'] => ['erinnerung_gesendet' => $result['ok'] ? $now->format('Y-m-d H:i') : ''],
+        ]));
+        if ($result['ok']) {
+            $sent++;
+        } else {
+            $failed[] = $row['vorname'] . ' ' . $row['nachname'];
+        }
+    }
+    if ($sent === 0 && !$failed) {
+        return 'Keine überfälligen Rechnungen ohne Erinnerung.';
+    }
+    return $sent . ' Zahlungserinnerung(en) versendet.' . ($failed ? ' Fehlgeschlagen: ' . implode(', ', $failed) . ' (erneut versuchbar).' : '');
+}
+
 /** @return list<array<string,string>> */
 function ws_admin_paid(array $rows): array
 {
@@ -261,7 +320,10 @@ function ws_admin_invoice(array $cfg, WsRegistry $registry, string $nr): void
     if ($row === null) {
         ws_admin_shell('Nicht gefunden', '<p>Anmeldung nicht gefunden.</p><p><a href="admin.php">Zurück</a></p>');
     }
-    ws_admin_pdf_out(ws_invoice_pdf($cfg, $row), ws_invoice_title($cfg) . '-' . $row['nr'] . '.pdf');
+    if ($row['rechnung_nr'] === '' && $row['zahlungsart'] !== '') {
+        ws_admin_shell('Keine Rechnung', '<p>Für diese Anmeldung gibt es noch keine Rechnung (PayPal: Rechnung entsteht bei Zahlung).</p><p><a href="admin.php">Zurück</a></p>');
+    }
+    ws_admin_pdf_out(ws_invoice_pdf($cfg, $row), ws_invoice_filename($row));
 }
 
 function ws_admin_csv(WsRegistry $registry): never
@@ -358,67 +420,43 @@ HTML;
 function ws_admin_overview(array $cfg, array $rows, string $csrf, string $flash): string
 {
     $t = h($csrf);
+    $now = ws_now();
     $active = array_filter($rows, static fn(array $r): bool => $r['storniert'] !== '1');
     $paid = ws_admin_paid($rows);
     $limit = (int) $cfg['max_participants'];
-    $state = ws_state($cfg, count($active), ws_now());
+    $state = ws_state($cfg, count($active), $now);
     $stateLabel = ['open' => 'offen', 'full' => 'ausgebucht', 'closed' => 'geschlossen'][$state];
     $sum = array_sum(array_map(static fn(array $r): float => (float) $r['betrag'], $paid));
-    $now = ws_now();
     $surchargeDue = ws_admin_surcharge_due($cfg, $rows);
+    $reminderDue = ws_admin_reminder_due($rows);
+    $overdue = array_filter($rows, static fn(array $r): bool => ws_is_overdue($r, $now));
     $diff = h(ws_money(ws_surcharge_amount($cfg)));
+    $paypal = function_exists('ws_paypal_enabled') && ws_paypal_enabled($cfg) ? 'PayPal aktiv (' . h(ws_paypal_mode($cfg)) . ')' : 'PayPal nicht konfiguriert';
 
     $flashHtml = $flash !== '' ? '<p class="ws-admin__flash">' . h($flash) . '</p>' : '';
     $body = $flashHtml
         . '<p class="ws-admin__stats">' . count($active) . ' Anmeldungen' . ($limit > 0 ? ' von ' . $limit . ' Plätzen' : ' (kein Platzlimit)')
-        . ' · ' . count($paid) . ' bezahlt (Rechnungsbeträge ' . h(ws_money($sum)) . ') · Anmeldung ' . $stateLabel
-        . ' · Frühbucher-Stichtag ' . h(ws_date_de((string) $cfg['early_bird_until']))
+        . ' · ' . count($paid) . ' bezahlt (' . h(ws_money($sum)) . ') · Anmeldung ' . $stateLabel
+        . ' · Frühbucher-Stichtag ' . h(ws_date_de((string) $cfg['early_bird_until'])) . ' · ' . $paypal
+        . ($overdue ? ' · <strong class="ws-admin__overdue-text">' . count($overdue) . ' überfällig</strong>' : '')
         . ($surchargeDue ? ' · <strong>' . count($surchargeDue) . ' offene Nachforderung(en)</strong>' : '') . '</p>';
 
     $tr = '';
     foreach ($rows as $r) {
-        $nr = h($r['nr']);
-        $check = static fn(string $flag): string => '<input type="checkbox" name="' . $flag . '[' . h($r['nr']) . ']" value="1"' . ($r[$flag] === '1' ? ' checked' : '') . ' aria-label="' . $flag . '">';
-        $sentState = $r['bescheinigung_gesendet'] === '' ? '–' : h($r['bescheinigung_gesendet']);
-        $paidInput = '<input type="date" name="bezahlt_am[' . $nr . ']" value="' . h($r['bezahlt_am']) . '" aria-label="bezahlt am">';
-        $surcharge = '';
-        if (ws_needs_surcharge($cfg, $r, $now)) {
-            $state = $r['nachforderung_gesendet'];
-            $surcharge = '<span class="ws-admin__warn">Nachforderung ' . $diff . '</span>'
-                . ($state === '' ? '<small>offen</small>' : ($state === 'entfällt' ? '' : '<small>gesendet ' . h($state) . '</small>'))
-                . ($state === '' || $state === 'entfällt'
-                    ? '<label class="ws-admin__mini"><input type="checkbox" name="keine_nachforderung[' . $nr . ']" value="1"' . ($state === 'entfällt' ? ' checked' : '') . '> entfällt</label>'
-                    : '');
-        } elseif ($r['tarif'] === 'frueh') {
-            $surcharge = '<small>Frühbucher</small>';
-        }
-        $mailWarn = str_contains($r['mail_status'], 'fehler') ? ' <span class="ws-admin__warn" title="' . h($r['mail_status']) . '">Mail-Fehler</span>' : '';
-        $tr .= '<tr' . ($r['storniert'] === '1' ? ' class="is-cancelled"' : '') . '>'
-            . '<td class="ws-admin__nowrap"><input type="hidden" name="rows[]" value="' . $nr . '">' . $nr . $mailWarn . '</td>'
-            . '<td>' . h($r['vorname'] . ' ' . $r['nachname']) . '<br><small>' . h($r['strasse'] . ', ' . $r['plz_ort']) . '</small></td>'
-            . '<td><a href="mailto:' . h($r['email']) . '">' . h($r['email']) . '</a><br><small class="ws-admin__nowrap">' . h($r['telefon']) . '</small></td>'
-            . '<td class="ws-admin__nowrap">' . h(date('d.m.Y', strtotime($r['angemeldet_am']))) . '</td>'
-            . '<td class="ws-admin__nowrap">' . h(ws_money((float) $r['betrag'])) . '</td>'
-            . '<td>' . $paidInput . '</td>'
-            . '<td>' . $surcharge . '</td>'
-            . '<td class="c">' . $check('anwesend') . '</td>'
-            . '<td class="c">' . $check('storniert') . '</td>'
-            . '<td class="ws-admin__nowrap">' . $sentState . '</td>'
-            . '<td class="ws-admin__nowrap"><a href="?action=invoice&amp;nr=' . urlencode($r['nr']) . '&amp;csrf=' . $t . '" target="_blank" rel="noopener">' . h(ws_invoice_title($cfg)) . '</a> · '
-            . '<a href="?action=cert&amp;nr=' . urlencode($r['nr']) . '&amp;csrf=' . $t . '" target="_blank" rel="noopener">Bescheinigung</a></td>'
-            . '</tr>';
+        $tr .= ws_admin_row($cfg, $r, $t, $now, $diff);
     }
     if ($tr === '') {
-        $tr = '<tr><td colspan="11">Noch keine Anmeldungen.</td></tr>';
+        $tr = '<tr><td colspan="15">Noch keine Anmeldungen.</td></tr>';
     }
 
+    $reminderCount = count($reminderDue);
     return $body . <<<HTML
 <form method="post">
   <input type="hidden" name="csrf" value="{$t}">
   <input type="hidden" name="action" value="save">
   <div class="ws-admin__scroll">
     <table class="ws-admin__table">
-      <thead><tr><th>Nr.</th><th>Name / Adresse</th><th>Kontakt</th><th>Datum</th><th>Betrag</th><th>bezahlt am</th><th>Frühbucher</th><th>anwesend</th><th>storniert</th><th>Bescheinigung gesendet</th><th>PDFs</th></tr></thead>
+      <thead><tr><th>Nr.</th><th>Name / Adresse</th><th>Kontakt</th><th>Datum</th><th>Zahlungsart</th><th>Betrag</th><th>Rechnungsnr.</th><th>Zahlungsziel</th><th>bezahlt am</th><th>Rechnung versendet</th><th>Hinweis</th><th>anwesend</th><th>storniert</th><th>Bescheinigung gesendet</th><th>PDFs</th></tr></thead>
       <tbody>{$tr}</tbody>
     </table>
   </div>
@@ -426,6 +464,18 @@ function ws_admin_overview(array $cfg, array $rows, string $csrf, string $flash)
 </form>
 
 <div class="ws-admin__actions">
+  <form method="post" onsubmit="return confirm('Zahlungserinnerung jetzt an {$reminderCount} Person(en) mit überfälliger Rechnung senden?\\n\\nJede Person bekommt höchstens eine Erinnerung. Bitte vorher die Änderungen speichern.');">
+    <input type="hidden" name="csrf" value="{$t}">
+    <input type="hidden" name="action" value="reminder">
+    <input type="hidden" name="confirm" value="ja">
+    <button class="btn" type="submit">Zahlungserinnerung senden ({$reminderCount})</button>
+  </form>
+  <form method="post" onsubmit="return confirm('Nachforderung ({$diff}) jetzt an alle senden, deren Überweisung auf eine Frühbucher-Rechnung erst nach dem Stichtag eingegangen ist und die noch keine Nachforderung bekommen haben?\\n\\nBitte vorher die Änderungen speichern.');">
+    <input type="hidden" name="csrf" value="{$t}">
+    <input type="hidden" name="action" value="surcharge">
+    <input type="hidden" name="confirm" value="ja">
+    <button class="btn" type="submit">Nachforderung senden</button>
+  </form>
   <a class="btn" href="?action=print&amp;csrf={$t}" target="_blank" rel="noopener">Bescheinigungen drucken</a>
   <form method="post" onsubmit="return confirm('Bescheinigungen jetzt an alle senden, die „bezahlt“ und „anwesend“ markiert sind und noch keine bekommen haben?\\n\\nBitte vorher die Änderungen speichern.');">
     <input type="hidden" name="csrf" value="{$t}">
@@ -433,17 +483,81 @@ function ws_admin_overview(array $cfg, array $rows, string $csrf, string $flash)
     <input type="hidden" name="confirm" value="ja">
     <button class="btn" type="submit">Bescheinigungen per Mail senden</button>
   </form>
-  <form method="post" onsubmit="return confirm('Nachforderung ({$diff}) jetzt an alle markierten Frühbucher senden, die bis zum Stichtag nicht bezahlt haben und noch keine Nachforderung bekommen haben?\\n\\nBitte vorher die Änderungen speichern.');">
-    <input type="hidden" name="csrf" value="{$t}">
-    <input type="hidden" name="action" value="surcharge">
-    <input type="hidden" name="confirm" value="ja">
-    <button class="btn" type="submit">Nachforderung senden</button>
-  </form>
   <a class="btn btn--ghost" href="?action=csv&amp;csrf={$t}">Liste als CSV</a>
   <a class="btn btn--ghost" href="?action=logout&amp;csrf={$t}">Abmelden</a>
 </div>
-<p class="ws-admin__hint">„bezahlt am“ = Datum des Zahlungseingangs. „Drucken“ erzeugt eine Seite pro Person mit Zahlungsdatum. Bescheinigungen per Mail gehen nur an Personen mit Zahlungsdatum und „anwesend“, jede Mail genau einmal. Frühbucher ohne Zahlungseingang bis zum Stichtag werden ab dem Folgetag mit „Nachforderung“ markiert; „Nachforderung senden“ schreibt jede markierte Person genau einmal an (wer noch gar nicht bezahlt hat, bekommt den regulären Gesamtbetrag genannt). „entfällt“ anhaken, wenn bereits der volle Preis bezahlt wurde. Stornierte zählen nicht zum Platzlimit.</p>
+<p class="ws-admin__hint">Überweisung: Die Rechnung geht direkt bei der Anmeldung raus. „bezahlt am“ = Datum des Zahlungseingangs, bitte eintragen und speichern. Rot = überfällig (Zahlungsziel vorbei, nicht bezahlt); „Zahlungserinnerung senden“ schreibt jede überfällige Person genau einmal an (Frühbucher-Rechnungen nach dem Stichtag mit dem regulären Preis). Geht eine Überweisung auf eine Frühbucher-Rechnung erst nach dem Stichtag ein, erscheint „Nachforderung“; „Nachforderung senden“ schreibt jede markierte Person genau einmal an, „entfällt“ anhaken, wenn bereits der volle Preis bezahlt wurde.<br>PayPal: Rechnungsnummer, „bezahlt am“ und Rechnung entstehen automatisch bei der Zahlung (Transaktions-ID im Tooltip). „PayPal offen“ = angemeldet, aber noch nicht bezahlt.<br>Bescheinigungen gehen nur an Personen mit Zahlungsdatum und „anwesend“, jede Mail genau einmal. Stornierte zählen nicht zum Platzlimit.</p>
 HTML;
+}
+
+function ws_admin_row(array $cfg, array $r, string $t, DateTimeImmutable $now, string $diff): string
+{
+    $nr = h($r['nr']);
+    $isPaypal = $r['zahlungsart'] === WS_PAY_PAYPAL;
+    $check = static fn(string $flag): string => '<input type="checkbox" name="' . $flag . '[' . $nr . ']" value="1"' . ($r[$flag] === '1' ? ' checked' : '') . ' aria-label="' . $flag . '">';
+    $overdue = ws_is_overdue($r, $now);
+
+    $payType = match ($r['zahlungsart']) {
+        WS_PAY_PAYPAL => 'PayPal',
+        WS_PAY_TRANSFER => 'Überweisung',
+        default => '<small>alt (Überweisung/PayPal)</small>',
+    };
+    $paidInput = $isPaypal && $r['transaktion_id'] !== ''
+        ? '<span class="ws-admin__nowrap" title="Transaktions-ID ' . h($r['transaktion_id']) . '">' . h(ws_date_de($r['bezahlt_am'])) . '</span><small>PayPal</small>'
+            . '<input type="hidden" name="bezahlt_am[' . $nr . ']" value="' . h($r['bezahlt_am']) . '">'
+        : '<input type="date" name="bezahlt_am[' . $nr . ']" value="' . h($r['bezahlt_am']) . '" aria-label="bezahlt am">';
+    $sentInvoice = match (true) {
+        $r['rechnung_gesendet'] === '' => '–',
+        str_contains($r['rechnung_gesendet'], 'fehler') => '<span class="ws-admin__warn">Fehler</span><small>PDF-Link nutzen und manuell senden</small>',
+        default => h($r['rechnung_gesendet']),
+    };
+
+    $hints = [];
+    if ($overdue) {
+        $hints[] = '<span class="ws-admin__warn">überfällig</span>'
+            . ($r['erinnerung_gesendet'] === '' ? '<small>keine Erinnerung</small>' : '');
+    }
+    if ($r['erinnerung_gesendet'] !== '' && $r['erinnerung_gesendet'] !== 'wird-gesendet') {
+        $hints[] = '<small>Erinnerung ' . h($r['erinnerung_gesendet']) . '</small>';
+    }
+    if (ws_needs_surcharge($cfg, $r, $now)) {
+        $state = $r['nachforderung_gesendet'];
+        $hints[] = '<span class="ws-admin__warn">Nachforderung ' . $diff . '</span>'
+            . ($state === '' ? '<small>offen</small>' : ($state === 'entfällt' ? '' : '<small>gesendet ' . h($state) . '</small>'))
+            . ($state === '' || $state === 'entfällt'
+                ? '<label class="ws-admin__mini"><input type="checkbox" name="keine_nachforderung[' . $nr . ']" value="1"' . ($state === 'entfällt' ? ' checked' : '') . '> entfällt</label>'
+                : '');
+    } elseif ($isPaypal && !ws_is_paid($r) && $r['storniert'] !== '1') {
+        $hints[] = '<small>PayPal offen</small>';
+    }
+    if (str_contains($r['mail_status'], 'fehler')) {
+        $hints[] = '<span class="ws-admin__warn" title="' . h($r['mail_status']) . '">Mail-Fehler</span>';
+    }
+
+    $hasInvoice = $r['rechnung_nr'] !== '' || $r['zahlungsart'] === '';
+    $pdfs = ($hasInvoice
+        ? '<a href="?action=invoice&amp;nr=' . urlencode($r['nr']) . '&amp;csrf=' . $t . '" target="_blank" rel="noopener">Rechnung</a> · '
+        : '')
+        . '<a href="?action=cert&amp;nr=' . urlencode($r['nr']) . '&amp;csrf=' . $t . '" target="_blank" rel="noopener">Bescheinigung</a>';
+
+    $classes = array_filter([$r['storniert'] === '1' ? 'is-cancelled' : '', $overdue ? 'is-overdue' : '']);
+    return '<tr' . ($classes ? ' class="' . implode(' ', $classes) . '"' : '') . '>'
+        . '<td class="ws-admin__nowrap"><input type="hidden" name="rows[]" value="' . $nr . '">' . $nr . '</td>'
+        . '<td>' . h($r['vorname'] . ' ' . $r['nachname']) . '<br><small>' . h($r['strasse'] . ', ' . $r['plz_ort']) . '</small></td>'
+        . '<td><a href="mailto:' . h($r['email']) . '">' . h($r['email']) . '</a><br><small class="ws-admin__nowrap">' . h($r['telefon']) . '</small></td>'
+        . '<td class="ws-admin__nowrap">' . h(date('d.m.Y', strtotime($r['angemeldet_am']))) . '</td>'
+        . '<td class="ws-admin__nowrap">' . $payType . '</td>'
+        . '<td class="ws-admin__nowrap">' . h(ws_money((float) $r['betrag'])) . '</td>'
+        . '<td class="ws-admin__nowrap">' . ($r['rechnung_nr'] !== '' ? h($r['rechnung_nr']) : '–') . '</td>'
+        . '<td class="ws-admin__nowrap">' . ($r['zahlungsziel'] !== '' ? h(ws_date_de($r['zahlungsziel'])) : '–') . '</td>'
+        . '<td>' . $paidInput . '</td>'
+        . '<td class="ws-admin__nowrap">' . $sentInvoice . '</td>'
+        . '<td>' . implode('', $hints) . '</td>'
+        . '<td class="c">' . $check('anwesend') . '</td>'
+        . '<td class="c">' . $check('storniert') . '</td>'
+        . '<td class="ws-admin__nowrap">' . ($r['bescheinigung_gesendet'] === '' ? '–' : h($r['bescheinigung_gesendet'])) . '</td>'
+        . '<td class="ws-admin__nowrap">' . $pdfs . '</td>'
+        . '</tr>';
 }
 
 function ws_admin_shell(string $title, string $body): never

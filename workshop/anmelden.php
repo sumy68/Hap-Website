@@ -1,16 +1,16 @@
 <?php
 /**
- * Workshop-Anmeldung: prüfen, Nummer vergeben, in CSV eintragen,
- * Rechnung/Buchungsbestätigung erzeugen, Mails senden, Uploads verwerfen.
+ * Workshop-Anmeldung: prüfen, Nummer vergeben, in CSV eintragen, Mails senden, Uploads verwerfen.
+ * Überweisung: Rechnung sofort (eigener Nummernkreis RE-WS-…), mit Zahlungsziel.
+ * PayPal: Anmeldebestätigung ohne Rechnung, dann weiter zu bezahlen.php.
  */
 declare(strict_types=1);
 
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/validate.php';
 require __DIR__ . '/inc/page.php';
-require __DIR__ . '/inc/pdf.php';
-require __DIR__ . '/inc/mailer.php';
-require __DIR__ . '/inc/mail_templates.php';
+require __DIR__ . '/inc/invoice.php';
+require __DIR__ . '/inc/paypal.php';
 
 const WS_RATE_LIMIT = 5;          // Anmeldungen …
 const WS_RATE_WINDOW = 3600;      // … pro Stunde und IP
@@ -39,34 +39,52 @@ if (!ws_rate_limit_ok($registry)) {
 }
 
 $result = ws_validate_registration($_POST, $_FILES);
+$payment = (string) ($_POST['zahlungsart'] ?? '');
+if (!in_array($payment, [WS_PAY_PAYPAL, WS_PAY_TRANSFER], true)) {
+    $result['errors'][] = 'Bitte wähle eine Zahlungsart.';
+} elseif ($payment === WS_PAY_PAYPAL && !ws_paypal_enabled($cfg)) {
+    $result['errors'][] = 'Die Zahlung per PayPal ist gerade nicht möglich. Bitte wähle „Überweisung“.';
+}
 if ($result['errors']) {
+    ws_cleanup_uploads($result['uploads']);
     ws_render_errors($result['errors']);
 }
 
 $now = ws_now();
 
 try {
-    // Platz prüfen und Nummer vergeben in einem Schritt (keine Doppelvergabe)
-    $row = $registry->locked(static function () use ($registry, $cfg, $now, $result): ?array {
+    // Platz prüfen, Anmeldenummer und (bei Überweisung) Rechnungsnummer vergeben – in einem Schritt
+    $row = $registry->locked(static function () use ($registry, $cfg, $now, $result, $payment): array {
         $state = ws_state($cfg, $registry->activeCount(), $now);
         if ($state !== 'open') {
             return ['__state' => $state];
         }
         $tariff = ws_tariff($cfg, $now);
-        $number = $registry->nextNumber();
+        $isTransfer = $payment === WS_PAY_TRANSFER;
         $row = array_merge($result['data'], [
-            'nr'            => $cfg['invoice_prefix'] . str_pad((string) $number, 3, '0', STR_PAD_LEFT),
-            'angemeldet_am' => $now->format('Y-m-d H:i:s'),
-            'tarif'         => $tariff['key'],
-            'betrag'        => number_format($tariff['amount'], 2, '.', ''),
-            'bezahlt_am'    => '',
-            'anwesend'      => '0',
-            'storniert'     => '0',
+            'nr'             => ws_registration_prefix($cfg) . str_pad((string) $registry->nextNumber(), 3, '0', STR_PAD_LEFT),
+            'angemeldet_am'  => $now->format('Y-m-d H:i:s'),
+            'tarif'          => $tariff['key'],
+            'betrag'         => number_format($tariff['amount'], 2, '.', ''),
+            'bezahlt_am'     => '',
+            'anwesend'       => '0',
+            'storniert'      => '0',
             'bescheinigung_gesendet' => '',
             'nachforderung_gesendet' => '',
-            'mail_status'   => 'offen',
+            'mail_status'    => 'offen',
+            'zahlungsart'    => $payment,
+            'rechnung_nr'    => $isTransfer ? $registry->nextInvoiceNumber(ws_invoice_number_prefix($cfg)) : '',
+            'rechnung_datum' => $isTransfer ? $now->format('Y-m-d') : '',
+            'zahlungsziel'   => $isTransfer ? ws_transfer_due_date($cfg, $now) : '',
+            'rechnung_gesendet' => $isTransfer ? 'wird-gesendet' : '',
+            'paypal_order_id' => '',
+            'transaktion_id' => '',
+            'erinnerung_gesendet' => '',
         ]);
         $registry->append($row);
+        if ($row['rechnung_nr'] !== '') {
+            $registry->commitInvoiceNumber($row['rechnung_nr']);
+        }
         return $row;
     });
 } catch (Throwable $e) {
@@ -80,46 +98,36 @@ if (isset($row['__state'])) {
     ws_render_closed($row['__state']);
 }
 
-// PDF erzeugen
-$invoiceName = ws_invoice_title($cfg) . '-' . $row['nr'] . '.pdf';
-try {
-    $invoicePdf = ws_invoice_pdf($cfg, $row);
-} catch (Throwable $e) {
-    ws_log('PDF-Fehler ' . $row['nr'] . ': ' . $e->getMessage());
-    $invoicePdf = null;
-}
-$invoiceAttachment = $invoicePdf === null ? [] : [['data' => $invoicePdf, 'name' => $invoiceName, 'mime' => 'application/pdf']];
-
-// 1) Bestätigung an Teilnehmer
-$participantMail = ws_mail_participant($cfg, $row);
-$participantResult = $invoicePdf === null
-    ? ['ok' => false, 'error' => 'PDF fehlt']
-    : ws_send_mail($cfg, $participantMail + [
-        'to' => $row['email'],
-        'to_name' => $row['vorname'] . ' ' . $row['nachname'],
-        'reply_to' => $cfg['org']['email'],
+// 1) Teilnehmer: Rechnung (Überweisung) bzw. Anmeldebestätigung mit Zahlungslink (PayPal)
+$payUrl = ws_pay_link($cfg, $row['nr']);
+if ($payment === WS_PAY_TRANSFER) {
+    $participantOk = ws_send_invoice($cfg, $registry, $row, 'transfer');
+} else {
+    $confirmation = ws_send_mail($cfg, ws_mail_paypal_confirmation($cfg, $row, $payUrl, ws_paypal_amount_due($cfg, $now)) + [
+        'to'            => $row['email'],
+        'to_name'       => $row['vorname'] . ' ' . $row['nachname'],
+        'reply_to'      => $cfg['org']['email'],
         'reply_to_name' => $cfg['org']['name'],
-        'attachments' => $invoiceAttachment,
     ]);
-$participantStatus = $participantResult['ok'] ? 'ok' : 'fehler';
+    $participantOk = $confirmation['ok'];
+}
 
 // 2) Meldung an den Verein mit allen Dokumenten
 $docAttachments = array_map(
     static fn(array $u): array => ['path' => $u['path'], 'name' => $row['nr'] . '_' . $u['name'], 'mime' => $u['mime']],
     array_values($result['uploads'])
 );
-$clubMail = ws_mail_club($cfg, $row, $participantStatus);
-$clubResult = ws_send_mail($cfg, $clubMail + [
-    'to' => $cfg['notify_email'],
-    'reply_to' => $row['email'],
+$clubResult = ws_send_mail($cfg, ws_mail_club($cfg, $row, $participantOk ? 'ok' : 'fehler') + [
+    'to'            => $cfg['notify_email'],
+    'reply_to'      => $row['email'],
     'reply_to_name' => $row['vorname'] . ' ' . $row['nachname'],
-    'attachments' => array_merge($invoiceAttachment, $docAttachments),
+    'attachments'   => $docAttachments,
 ]);
 
 // Uploads nicht dauerhaft speichern
 ws_cleanup_uploads($result['uploads']);
 
-$mailStatus = ($participantResult['ok'] ? 'teilnehmer-ok' : 'teilnehmer-fehler') . ',' . ($clubResult['ok'] ? 'verein-ok' : 'verein-fehler');
+$mailStatus = ($participantOk ? 'teilnehmer-ok' : 'teilnehmer-fehler') . ',' . ($clubResult['ok'] ? 'verein-ok' : 'verein-fehler');
 try {
     $registry->locked(static fn() => $registry->update([$row['nr'] => ['mail_status' => $mailStatus]]));
 } catch (Throwable $e) {
@@ -129,7 +137,11 @@ if (!$clubResult['ok']) {
     ws_log('ACHTUNG: Vereinsmail für ' . $row['nr'] . ' nicht versendet – Dokumente gingen verloren, Teilnehmer bitte kontaktieren.');
 }
 
-header('Location: danke/' . ($participantResult['ok'] ? '' : '?hinweis=mail'), true, 303);
+if ($payment === WS_PAY_PAYPAL) {
+    header('Location: ' . $payUrl, true, 303);
+    exit;
+}
+header('Location: danke/' . ($participantOk ? '' : '?hinweis=mail'), true, 303);
 exit;
 
 // ---------------------------------------------------------------------------

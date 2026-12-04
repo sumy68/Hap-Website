@@ -2443,6 +2443,14 @@ main.section form button{
   line-height: 1.5;
 }
 .ws-check input{ width: 18px; height: 18px; margin-top: 2px; flex-shrink:0; }
+.ws-payment{ display:grid; gap: 12px; }
+main.section form label.ws-pay-option{ display:flex; }
+main.section form label.ws-pay-option[hidden]{ display:none; }
+.ws-pay-option span{ display:grid; gap: 2px; }
+.ws-pay-option small{ color: var(--muted); }
+.ws-paybox{ display:grid; gap: 16px; }
+.ws-pay-msg{ margin:0; font-weight:600; }
+.ws-pay-msg.is-error{ color: var(--c-red); }
 .ws-check a,
 .ws-fine a,
 .ws-text a{ text-decoration: underline; }
@@ -2538,6 +2546,9 @@ main.section form button{
 .ws-admin__table small{ color: var(--muted); }
 .ws-admin__table a{ text-decoration: underline; }
 .ws-admin__table tr.is-cancelled td{ opacity:.5; }
+.ws-admin__table tr.is-overdue td{ background:#fdf0ef; }
+.ws-admin__table tr.is-overdue td:first-child{ box-shadow: inset 4px 0 0 var(--c-red); }
+.ws-admin__overdue-text{ color: var(--c-red); }
 .ws-admin__nowrap{ white-space:nowrap; }
 .ws-admin__warn{ display:block; color: var(--c-red); font-size: .8rem; font-weight: 700; }
 .ws-admin__actions{ display:flex; flex-wrap:wrap; gap: 12px; margin-top: 28px; }
