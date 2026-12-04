@@ -3,3 +3,11 @@
 /deploy/
 /happiness-website.zip
 .gstack/
+
+# Workshop: Zugangsdaten und Laufzeitdaten nie committen
+workshop/config.php
+_data/*
+!_data/.htaccess
+workshop/lib/tfpdf/font/unifont/*.mtx.php
+workshop/lib/tfpdf/font/unifont/*.cw.dat
+workshop/lib/tfpdf/font/unifont/*.cw127.php

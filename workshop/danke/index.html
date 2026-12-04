@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Anmeldung eingegangen – Workshop 25.12.2026 – HappINess e. V.</title>
+    <link rel="stylesheet" href="../../style.css?v=2" />
+  </head>
+
+  <body>
+    <div id="site-header"></div>
+
+    <main class="section ws-page">
+      <div class="container ws-narrow">
+        <h1 class="ws-title">Anmeldung eingegangen</h1>
+
+        <div class="pillar ws-box ws-thanks">
+          <p class="ws-lead" data-ws-thanks-ok>
+            Vielen Dank! Deine Rechnung ist per E-Mail unterwegs. Darin findest
+            du alles zur Zahlung per PayPal oder Überweisung – beim
+            Frühbucherpreis bitte bis 13.12.2026 bezahlen.
+          </p>
+          <p class="ws-lead" data-ws-thanks-mail hidden>
+            Vielen Dank! Deine Anmeldung ist gespeichert, die E-Mail mit deiner
+            Rechnung konnte aber gerade nicht verschickt werden. Wir melden uns
+            schnellstmöglich bei dir.
+          </p>
+          <p class="ws-text">
+            Dein Platz ist nach Zahlungseingang fest reserviert. Keine Mail
+            bekommen? Schau bitte im Spam-Ordner nach oder melde dich bei uns:
+          </p>
+          <p class="ws-contacts">
+            <a class="ws-contact" href="tel:+4984195169774">Telefon 0841&nbsp;95169774</a>
+            <a class="ws-contact" href="tel:+491781126044">Mobil +49&nbsp;178&nbsp;1126044</a>
+            <a class="ws-contact" href="mailto:info@happiness-ev.com">info@happiness-ev.com</a>
+          </p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="../">Zur Workshop-Seite</a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="../../main.js?v=2"></script>
+    <script>
+      if (new URLSearchParams(location.search).get("hinweis") === "mail") {
+        document.querySelector("[data-ws-thanks-ok]").hidden = true;
+        document.querySelector("[data-ws-thanks-mail]").hidden = false;
+      }
+    </script>
+  </body>
+</html>

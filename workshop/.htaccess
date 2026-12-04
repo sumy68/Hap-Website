@@ -1,0 +1,11 @@
+# Workshop: Konfiguration und interne Dateien nie ausliefern
+<FilesMatch "^(config(\.example)?\.php|\.user\.ini)$">
+  Require all denied
+</FilesMatch>
+
+# Upload-Grenzen (3 Dateien à max. 10 MB), falls PHP als Modul läuft
+<IfModule mod_php.c>
+  php_value upload_max_filesize 12M
+  php_value post_max_size 40M
+  php_value max_file_uploads 5
+</IfModule>

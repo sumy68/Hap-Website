@@ -44,6 +44,33 @@ async function loadPartial(selector, path) {
 }
 
 /* =========================
+   Zeitlich begrenzte Inhalte
+   <… data-show-until="YYYY-MM-DD" hidden> wird bis einschließlich
+   diesem Tag (Zeit Berlin) eingeblendet, danach nicht mehr.
+========================= */
+function berlinToday() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function applyShowUntil(root = document) {
+  const today = berlinToday();
+  root.querySelectorAll("[data-show-until]").forEach((el) => {
+    if (today <= el.dataset.showUntil) {
+      el.hidden = false;
+    } else {
+      el.remove();
+    }
+  });
+}
+
+applyShowUntil();
+
+/* =========================
    Burger Navigation
 ========================= */
 function initNav() {
@@ -72,6 +99,7 @@ function setYear() {
   await loadPartial("#site-header", "partials/header.html");
   await loadPartial("#site-footer", "partials/footer.html");
 
+  applyShowUntil();
   initNav();
   setYear();
 })();
