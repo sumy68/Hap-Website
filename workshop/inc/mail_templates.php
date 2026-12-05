@@ -1,7 +1,7 @@
 <?php
 /**
  * Mail-Inhalte: Anmeldebestätigung, Rechnung (Überweisung / bezahlt per PayPal),
- * Zahlungserinnerung, Nachforderung, Meldung an den Verein, Bescheinigung.
+ * Zahlungserinnerung, Meldung an den Verein, Bescheinigung.
  */
 declare(strict_types=1);
 
@@ -114,8 +114,35 @@ function ws_event_term(array $cfg): string
     return ws_date_de($e['date']) . ', ' . $e['time_from'] . '–' . $e['time_to'] . ' Uhr';
 }
 
+/** Kurzes Workshop-Datum für Betreffzeilen, z. B. "25.12." */
+function ws_event_day(array $cfg): string
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $cfg['event']['date']);
+    return $d ? $d->format('d.m.') : (string) $cfg['event']['date'];
+}
+
+function ws_mail_closing_sie_html(array $cfg, string $greeting = 'Wir freuen uns auf Sie!'): string
+{
+    return '<p style="margin:0 0 4px;">' . h($greeting) . '</p><p style="margin:0 0 18px;">Ihr Team von HappINess e. V.</p>' . ws_mail_footer_html($cfg);
+}
+
+function ws_mail_closing_sie_text(array $cfg, string $greeting = 'Wir freuen uns auf Sie!'): string
+{
+    return "{$greeting}\nIhr Team von HappINess e. V.\n\n" . ws_mail_footer_text($cfg);
+}
+
+function ws_mail_tariff_label(array $row): string
+{
+    return $row['tarif'] === 'frueh' ? 'Frühbucherpreis' : 'regulärer Preis';
+}
+
+function ws_mail_salutation(array $row): string
+{
+    return 'Guten Tag ' . trim($row['vorname'] . ' ' . $row['nachname']) . ',';
+}
+
 /**
- * Überweisung: Anmeldebestätigung mit Rechnung im Anhang, Zahlungsziel und Bankverbindung.
+ * Überweisung: Rechnung (Vorlage A) im Anhang, Zahlungsziel und Bankverbindung im Text.
  * @return array{subject:string, html:string, text:string}
  */
 function ws_mail_invoice_transfer(array $cfg, array $row): array
@@ -123,40 +150,38 @@ function ws_mail_invoice_transfer(array $cfg, array $row): array
     $e = $cfg['event'];
     $amount = ws_money((float) $row['betrag']);
     $due = ws_date_de($row['zahlungsziel']);
-    $early = ws_invoice_is_early($cfg, $row);
-    $notice = $early ? ws_early_bird_notice($cfg) : '';
 
-    $html = ws_mail_p('Hallo ' . h($row['vorname']) . ',')
-        . ws_mail_p('vielen Dank für deine Anmeldung zum Workshop <strong>„' . h($e['title']) . '“</strong> mit ' . h($e['speaker']) . '. '
-            . 'Deine Rechnung findest du im Anhang.')
+    $html = ws_mail_p(h(ws_mail_salutation($row)))
+        . ws_mail_p('vielen Dank für Ihre Anmeldung zum Workshop <strong>„' . h($e['title']) . '“</strong> mit ' . h($e['speaker']) . '. '
+            . 'Ihre Rechnung finden Sie im Anhang.')
         . ws_mail_table([
             ['Rechnungsnummer', '<strong>' . h($row['rechnung_nr']) . '</strong>'],
             ['Anmeldenummer', h($row['nr'])],
             ['Termin', ws_nowrap(ws_date_de($e['date'])) . ', ' . ws_nowrap($e['time_from'] . '–' . $e['time_to'] . ' Uhr')],
             ['Ort', h($e['venue'])],
-            ['Betrag', '<strong>' . ws_nowrap($amount) . '</strong> (' . h($early ? 'Frühbucherpreis' : 'regulärer Preis') . ')'],
-            ['Zahlungsziel', '<strong>' . ws_nowrap($due) . '</strong>'],
+            ['Betrag', '<strong>' . ws_nowrap($amount) . '</strong> (' . h(ws_mail_tariff_label($row)) . ')'],
+            ['Zahlbar bis', '<strong>' . ws_nowrap($due) . '</strong> ohne Abzug'],
         ])
-        . ($early ? ws_mail_notice($notice) : '')
-        . ws_mail_p('<strong>Bitte überweise ' . ws_nowrap($amount) . ' bis spätestens ' . ws_nowrap($due) . ':</strong>', 'margin-bottom:4px;')
+        . ws_mail_p('<strong>Bitte überweisen Sie ' . ws_nowrap($amount) . ' bis ' . ws_nowrap($due) . ' an:</strong>', 'margin-bottom:4px;')
         . ws_mail_bank_html($cfg, $amount, $row['rechnung_nr'])
-        . ws_mail_p('Dein Platz ist nach Zahlungseingang fest reserviert. Getränke sind inklusive, Essen bitte selbst mitbringen.')
+        . ws_mail_p('Bitte geben Sie als Verwendungszweck nur die Rechnungsnummer an. Ihr Platz ist nach Zahlungseingang fest reserviert. '
+            . 'Getränke sind inklusive, Essen bitte selbst mitbringen.')
         . ws_mail_storno_html($cfg)
-        . ws_mail_closing_html($cfg);
+        . ws_mail_closing_sie_html($cfg);
 
-    $text = "Hallo {$row['vorname']},\n\n"
-        . "vielen Dank für deine Anmeldung zum Workshop „{$e['title']}“ mit {$e['speaker']}. Deine Rechnung findest du im Anhang.\n\n"
+    $text = ws_mail_salutation($row) . "\n\n"
+        . "vielen Dank für Ihre Anmeldung zum Workshop „{$e['title']}“ mit {$e['speaker']}. Ihre Rechnung finden Sie im Anhang.\n\n"
         . "Rechnungsnummer: {$row['rechnung_nr']}\nAnmeldenummer: {$row['nr']}\nTermin: " . ws_event_term($cfg) . "\nOrt: {$e['venue']}\n"
-        . "Betrag: {$amount}\nZahlungsziel: {$due}\n\n"
-        . ($early ? "WICHTIG: {$notice}\n\n" : '')
-        . "Bitte überweise {$amount} bis spätestens {$due}:\n"
+        . "Betrag: {$amount} (" . ws_mail_tariff_label($row) . ")\nZahlbar bis: {$due} ohne Abzug\n\n"
+        . "Bitte überweisen Sie {$amount} bis {$due} an:\n"
         . ws_mail_bank_text($cfg, $amount, $row['rechnung_nr'])
-        . "Dein Platz ist nach Zahlungseingang fest reserviert. Getränke sind inklusive, Essen bitte selbst mitbringen.\n\n"
+        . "Bitte geben Sie als Verwendungszweck nur die Rechnungsnummer an. Ihr Platz ist nach Zahlungseingang fest reserviert. "
+        . "Getränke sind inklusive, Essen bitte selbst mitbringen.\n\n"
         . ws_mail_storno_text($cfg)
-        . ws_mail_closing_text($cfg);
+        . ws_mail_closing_sie_text($cfg);
 
     return [
-        'subject' => 'Anmeldebestätigung und Rechnung ' . $row['rechnung_nr'] . ' – Workshop ' . ws_date_de($e['date']),
+        'subject' => 'Ihre Rechnung zum Workshop am ' . ws_event_day($cfg),
         'html'    => ws_mail_layout($html),
         'text'    => $text,
     ];
@@ -166,48 +191,45 @@ function ws_mail_invoice_transfer(array $cfg, array $row): array
  * PayPal: Anmeldebestätigung ohne Rechnung, mit Betrag und Link zum Bezahlen.
  * @return array{subject:string, html:string, text:string}
  */
-function ws_mail_paypal_confirmation(array $cfg, array $row, string $payUrl, float $amountNow): array
+function ws_mail_paypal_confirmation(array $cfg, array $row, string $payUrl): array
 {
     $e = $cfg['event'];
-    $amount = ws_money($amountNow);
-    $early = ws_is_early($cfg, ws_now());
+    $amount = ws_money(ws_paypal_amount_due($row));
 
-    $html = ws_mail_p('Hallo ' . h($row['vorname']) . ',')
-        . ws_mail_p('vielen Dank für deine Anmeldung zum Workshop <strong>„' . h($e['title']) . '“</strong> mit ' . h($e['speaker']) . '. '
-            . 'Du hast <strong>PayPal</strong> als Zahlungsart gewählt.')
+    $html = ws_mail_p(h(ws_mail_salutation($row)))
+        . ws_mail_p('vielen Dank für Ihre Anmeldung zum Workshop <strong>„' . h($e['title']) . '“</strong> mit ' . h($e['speaker']) . '. '
+            . 'Sie haben <strong>PayPal</strong> als Zahlungsart gewählt.')
         . ws_mail_table([
             ['Anmeldenummer', '<strong>' . h($row['nr']) . '</strong>'],
             ['Termin', ws_nowrap(ws_date_de($e['date'])) . ', ' . ws_nowrap($e['time_from'] . '–' . $e['time_to'] . ' Uhr')],
             ['Ort', h($e['venue'])],
-            ['Betrag', '<strong>' . ws_nowrap($amount) . '</strong>'],
+            ['Betrag', '<strong>' . ws_nowrap($amount) . '</strong> (' . h(ws_mail_tariff_label($row)) . ')'],
         ])
-        . ($early ? ws_mail_notice(ws_paypal_price_notice($cfg)) : '')
-        . ws_mail_p('Falls du die Zahlung noch nicht abgeschlossen hast, kannst du hier jederzeit bezahlen:', 'margin-bottom:10px;')
+        . ws_mail_p('Falls Sie die Zahlung noch nicht abgeschlossen haben, können Sie hier jederzeit bezahlen:', 'margin-bottom:10px;')
         . ws_mail_button($payUrl, 'Jetzt mit PayPal bezahlen')
-        . ws_mail_p('Direkt nach der Zahlung bekommst du deine Rechnung per E-Mail. Dein Platz ist nach Zahlungseingang fest reserviert. '
+        . ws_mail_p('<strong>Nach der Zahlung erhalten Sie Ihre Rechnung per E-Mail.</strong> Ihr Platz ist nach Zahlungseingang fest reserviert. '
             . 'Getränke sind inklusive, Essen bitte selbst mitbringen.')
         . ws_mail_storno_html($cfg)
-        . ws_mail_closing_html($cfg);
+        . ws_mail_closing_sie_html($cfg);
 
-    $text = "Hallo {$row['vorname']},\n\n"
-        . "vielen Dank für deine Anmeldung zum Workshop „{$e['title']}“ mit {$e['speaker']}. Du hast PayPal als Zahlungsart gewählt.\n\n"
-        . "Anmeldenummer: {$row['nr']}\nTermin: " . ws_event_term($cfg) . "\nOrt: {$e['venue']}\nBetrag: {$amount}\n\n"
-        . ($early ? ws_paypal_price_notice($cfg) . "\n\n" : '')
-        . "Falls du die Zahlung noch nicht abgeschlossen hast, kannst du hier jederzeit bezahlen:\n{$payUrl}\n\n"
-        . "Direkt nach der Zahlung bekommst du deine Rechnung per E-Mail. Dein Platz ist nach Zahlungseingang fest reserviert. "
+    $text = ws_mail_salutation($row) . "\n\n"
+        . "vielen Dank für Ihre Anmeldung zum Workshop „{$e['title']}“ mit {$e['speaker']}. Sie haben PayPal als Zahlungsart gewählt.\n\n"
+        . "Anmeldenummer: {$row['nr']}\nTermin: " . ws_event_term($cfg) . "\nOrt: {$e['venue']}\nBetrag: {$amount} (" . ws_mail_tariff_label($row) . ")\n\n"
+        . "Falls Sie die Zahlung noch nicht abgeschlossen haben, können Sie hier jederzeit bezahlen:\n{$payUrl}\n\n"
+        . "Nach der Zahlung erhalten Sie Ihre Rechnung per E-Mail. Ihr Platz ist nach Zahlungseingang fest reserviert. "
         . "Getränke sind inklusive, Essen bitte selbst mitbringen.\n\n"
         . ws_mail_storno_text($cfg)
-        . ws_mail_closing_text($cfg);
+        . ws_mail_closing_sie_text($cfg);
 
     return [
-        'subject' => 'Anmeldebestätigung Workshop ' . ws_date_de($e['date']) . ' – ' . $row['nr'],
+        'subject' => 'Anmeldebestätigung zum Workshop am ' . ws_event_day($cfg) . ' – ' . $row['nr'],
         'html'    => ws_mail_layout($html),
         'text'    => $text,
     ];
 }
 
 /**
- * PayPal bezahlt: Rechnung mit Vermerk "bezahlt" im Anhang.
+ * PayPal bezahlt: Rechnung (Vorlage B, "bezahlt") im Anhang.
  * @return array{subject:string, html:string, text:string}
  */
 function ws_mail_invoice_paid(array $cfg, array $row): array
@@ -216,107 +238,64 @@ function ws_mail_invoice_paid(array $cfg, array $row): array
     $amount = ws_money((float) $row['betrag']);
     $paidOn = ws_date_de($row['bezahlt_am']);
 
-    $html = ws_mail_p('Hallo ' . h($row['vorname']) . ',')
-        . ws_mail_p('vielen Dank, deine Zahlung ist bei uns eingegangen. Dein Platz für den Workshop <strong>„' . h($e['title']) . '“</strong> ist fest reserviert. '
-            . 'Deine Rechnung findest du im Anhang.')
+    $html = ws_mail_p(h(ws_mail_salutation($row)))
+        . ws_mail_p('vielen Dank, Ihre Zahlung ist bei uns eingegangen. Ihr Platz für den Workshop <strong>„' . h($e['title']) . '“</strong> ist fest reserviert. '
+            . 'Ihre Rechnung finden Sie im Anhang.')
         . ws_mail_table([
             ['Rechnungsnummer', '<strong>' . h($row['rechnung_nr']) . '</strong>'],
             ['Anmeldenummer', h($row['nr'])],
             ['Betrag', '<strong>' . ws_nowrap($amount) . '</strong>'],
-            ['Bezahlt', ws_nowrap($paidOn) . ' per PayPal'],
+            ['Erhalten', ws_nowrap($paidOn) . ' per PayPal'],
             ['Transaktions-ID', ws_nowrap($row['transaktion_id'])],
             ['Termin', ws_nowrap(ws_date_de($e['date'])) . ', ' . ws_nowrap($e['time_from'] . '–' . $e['time_to'] . ' Uhr')],
             ['Ort', h($e['venue'])],
         ])
         . ws_mail_p('Getränke sind inklusive, Essen bitte selbst mitbringen.')
         . ws_mail_storno_html($cfg)
-        . ws_mail_closing_html($cfg);
+        . ws_mail_closing_sie_html($cfg);
 
-    $text = "Hallo {$row['vorname']},\n\n"
-        . "vielen Dank, deine Zahlung ist bei uns eingegangen. Dein Platz für den Workshop „{$e['title']}“ ist fest reserviert. Deine Rechnung findest du im Anhang.\n\n"
-        . "Rechnungsnummer: {$row['rechnung_nr']}\nAnmeldenummer: {$row['nr']}\nBetrag: {$amount}\nBezahlt: {$paidOn} per PayPal\n"
+    $text = ws_mail_salutation($row) . "\n\n"
+        . "vielen Dank, Ihre Zahlung ist bei uns eingegangen. Ihr Platz für den Workshop „{$e['title']}“ ist fest reserviert. Ihre Rechnung finden Sie im Anhang.\n\n"
+        . "Rechnungsnummer: {$row['rechnung_nr']}\nAnmeldenummer: {$row['nr']}\nBetrag: {$amount}\nErhalten: {$paidOn} per PayPal\n"
         . "Transaktions-ID: {$row['transaktion_id']}\nTermin: " . ws_event_term($cfg) . "\nOrt: {$e['venue']}\n\n"
         . "Getränke sind inklusive, Essen bitte selbst mitbringen.\n\n"
         . ws_mail_storno_text($cfg)
-        . ws_mail_closing_text($cfg);
+        . ws_mail_closing_sie_text($cfg);
 
     return [
-        'subject' => 'Zahlung erhalten – Rechnung ' . $row['rechnung_nr'] . ' – Workshop ' . ws_date_de($e['date']),
+        'subject' => 'Zahlung erhalten – Ihre Rechnung ' . $row['rechnung_nr'],
         'html'    => ws_mail_layout($html),
         'text'    => $text,
     ];
 }
 
 /**
- * Zahlungserinnerung für eine überfällige Überweisungs-Rechnung.
- * Frühbucher-Rechnung nach dem Stichtag: regulärer Preis (Rechnungsbetrag + Differenz).
+ * Zahlungserinnerung für eine überfällige Überweisungs-Rechnung (Betrag laut Rechnung).
  * @return array{subject:string, html:string, text:string}
  */
 function ws_mail_reminder(array $cfg, array $row, DateTimeImmutable $now): array
 {
-    $open = ws_amount_open($cfg, $row, $now);
-    $openText = ws_money($open);
-    $invoiceAmount = ws_money((float) $row['betrag']);
+    $amount = ws_money((float) $row['betrag']);
     $reference = $row['rechnung_nr'] !== '' ? $row['rechnung_nr'] : $row['nr'];
-    $raised = $open > (float) $row['betrag'] + 0.004;
 
-    $intro = 'für deine Anmeldung zum Workshop „' . $cfg['event']['title'] . '“ am ' . ws_date_de($cfg['event']['date'])
+    $intro = 'für Ihre Anmeldung zum Workshop „' . $cfg['event']['title'] . '“ am ' . ws_date_de($cfg['event']['date'])
         . ' konnten wir bis zum Zahlungsziel (' . ws_date_de($row['zahlungsziel']) . ') noch keine Zahlung zur Rechnung ' . $reference . ' verbuchen.';
-    $explain = $raised
-        ? 'Da der Frühbucher-Stichtag (' . ws_date_de((string) $cfg['early_bird_until']) . ') vorbei ist, gilt jetzt der reguläre Preis: '
-            . $invoiceAmount . ' + ' . ws_money(ws_surcharge_amount($cfg)) . ' = ' . $openText . '.'
-        : '';
-    $ask = 'Bitte überweise ' . $openText . ' umgehend, damit dein Platz reserviert bleibt.';
+    $ask = 'Bitte überweisen Sie ' . $amount . ' umgehend, damit Ihr Platz reserviert bleibt.';
 
-    $html = ws_mail_p('Hallo ' . h($row['vorname']) . ',')
+    $html = ws_mail_p(h(ws_mail_salutation($row)))
         . ws_mail_p(h($intro))
-        . ($explain !== '' ? ws_mail_notice($explain) : '')
         . ws_mail_p('<strong>' . h($ask) . '</strong>', 'margin-bottom:4px;')
-        . ws_mail_bank_html($cfg, $openText, $reference)
-        . ws_mail_p('Hast du inzwischen schon bezahlt? Dann betrachte diese Mail bitte als gegenstandslos. Bei Fragen melde dich gern bei uns.')
-        . ws_mail_closing_html($cfg, 'Herzliche Grüße');
+        . ws_mail_bank_html($cfg, $amount, $reference)
+        . ws_mail_p('Haben Sie inzwischen schon bezahlt? Dann betrachten Sie diese Mail bitte als gegenstandslos. Bei Fragen melden Sie sich gern bei uns.')
+        . ws_mail_closing_sie_html($cfg, 'Freundliche Grüße');
 
-    $text = "Hallo {$row['vorname']},\n\n{$intro}\n\n" . ($explain !== '' ? "{$explain}\n\n" : '') . "{$ask}\n"
-        . ws_mail_bank_text($cfg, $openText, $reference)
-        . "Hast du inzwischen schon bezahlt? Dann betrachte diese Mail bitte als gegenstandslos. Bei Fragen melde dich gern bei uns.\n\n"
-        . ws_mail_closing_text($cfg, 'Herzliche Grüße');
+    $text = ws_mail_salutation($row) . "\n\n{$intro}\n\n{$ask}\n"
+        . ws_mail_bank_text($cfg, $amount, $reference)
+        . "Haben Sie inzwischen schon bezahlt? Dann betrachten Sie diese Mail bitte als gegenstandslos. Bei Fragen melden Sie sich gern bei uns.\n\n"
+        . ws_mail_closing_sie_text($cfg, 'Freundliche Grüße');
 
     return [
-        'subject' => 'Zahlungserinnerung – Rechnung ' . $reference . ' – Workshop ' . ws_date_de($cfg['event']['date']),
-        'html'    => ws_mail_layout($html),
-        'text'    => $text,
-    ];
-}
-
-/**
- * Nachforderung: Überweisung auf eine Frühbucher-Rechnung kam erst nach dem Stichtag.
- * @return array{subject:string, html:string, text:string}
- */
-function ws_mail_surcharge(array $cfg, array $row): array
-{
-    $diff = ws_money(ws_surcharge_amount($cfg));
-    $until = ws_date_de((string) $cfg['early_bird_until']);
-    $reference = $row['rechnung_nr'] !== '' ? $row['rechnung_nr'] : $row['nr'];
-
-    $explain = 'vielen Dank für deine Zahlung zur Rechnung ' . $reference . '. Sie ist am ' . ws_date_de($row['bezahlt_am'])
-        . ' und damit nach dem Frühbucher-Stichtag (' . $until . ') bei uns eingegangen. Es gilt deshalb der reguläre Preis von '
-        . ws_money((float) $cfg['price_regular']) . ' – die Differenz von ' . $diff . ' fordern wir hiermit nach.';
-    $ask = 'Bitte überweise noch ' . $diff . ' innerhalb von 7 Tagen.';
-
-    $html = ws_mail_p('Hallo ' . h($row['vorname']) . ',')
-        . ws_mail_p(h($explain))
-        . ws_mail_p('<strong>' . h($ask) . '</strong>', 'margin-bottom:4px;')
-        . ws_mail_bank_html($cfg, $diff, $reference)
-        . ws_mail_p('Hast du den regulären Preis bereits vollständig bezahlt? Dann melde dich bitte kurz bei uns.')
-        . ws_mail_closing_html($cfg, 'Herzliche Grüße');
-
-    $text = "Hallo {$row['vorname']},\n\n{$explain}\n\n{$ask}\n"
-        . ws_mail_bank_text($cfg, $diff, $reference)
-        . "Hast du den regulären Preis bereits vollständig bezahlt? Dann melde dich bitte kurz bei uns.\n\n"
-        . ws_mail_closing_text($cfg, 'Herzliche Grüße');
-
-    return [
-        'subject' => 'Nachforderung ' . $diff . ' – Rechnung ' . $reference . ' – Workshop ' . ws_date_de($cfg['event']['date']),
+        'subject' => 'Zahlungserinnerung – Rechnung ' . $reference . ' – Workshop am ' . ws_event_day($cfg),
         'html'    => ws_mail_layout($html),
         'text'    => $text,
     ];
@@ -339,9 +318,9 @@ function ws_mail_club(array $cfg, array $row, string $participantMailStatus): ar
         ['Telefon', $row['telefon']],
         ['E-Mail', $row['email']],
         ['Zahlungsart', $isPaypal ? 'PayPal (sofort bezahlen)' : 'Überweisung'],
-        ['Betrag', ws_money((float) $row['betrag']) . ($isPaypal ? ' (bei Zahlung bis ' . ws_date_de((string) $cfg['early_bird_until']) . ', danach ' . ws_money((float) $cfg['price_regular']) . ')' : '')],
+        ['Betrag', ws_money((float) $row['betrag']) . ' (' . ws_mail_tariff_label($row) . ')'],
         ['Rechnungsnummer', $isPaypal ? 'wird bei Zahlung vergeben' : $row['rechnung_nr']],
-        ['Zahlungsziel', $isPaypal ? '–' : ws_date_de($row['zahlungsziel'])],
+        ['Zahlbar bis', $isPaypal ? '–' : ws_date_de($row['zahlungsziel'])],
         [$isPaypal ? 'Anmeldebestätigung an Teilnehmer' : 'Rechnung an Teilnehmer', $participantMailStatus === 'ok' ? 'versendet' : 'FEHLER – bitte manuell nachsenden'],
     ];
     $hint = $isPaypal

@@ -2,10 +2,10 @@
 /**
  * Preise, Zahlungsziele, Anmeldestatus und signierte Zahlungslinks.
  *
- * Überweisung: Preis nach Anmeldedatum, Rechnung sofort.
- *   Anmeldung bis Frühbucher-Stichtag: Frühbucherpreis, zahlbar bis zum Stichtag.
- *   Danach: regulärer Preis, zahlbar in X Tagen, spätestens zum letzten Zahltag.
- * PayPal: Preis nach Zahlungsdatum (Frühbucherpreis bei Zahlung bis zum Stichtag).
+ * Der Preis richtet sich allein nach dem Anmeldedatum (Europe/Berlin), für Überweisung und PayPal:
+ *   Anmeldung bis einschließlich Frühbucher-Stichtag: Frühbucherpreis, danach regulärer Preis.
+ * Überweisung: Rechnung sofort, zahlbar in X Tagen ab Rechnungsdatum, spätestens zum letzten Zahltag.
+ * PayPal: Betrag aus der Anmeldung, Rechnung erst nach der Zahlung.
  */
 declare(strict_types=1);
 
@@ -34,31 +34,22 @@ function ws_tariff(array $cfg, DateTimeImmutable $at): array
     ];
 }
 
-/** Tarif zu einem gezahlten Betrag (PayPal). */
-function ws_tariff_for_amount(array $cfg, float $amount): string
-{
-    return abs($amount - (float) $cfg['price_early']) < 0.005 ? 'frueh' : 'regulaer';
-}
-
 /**
- * Zahlungsziel für eine Überweisungs-Rechnung (YYYY-MM-DD).
- * Frühbucher: Stichtag. Sonst Rechnungsdatum + X Tage, höchstens bis zum letzten Zahltag.
+ * Zahlungsziel einer Überweisungs-Rechnung (YYYY-MM-DD):
+ * Rechnungsdatum + payment_days, höchstens bis zum letzten Zahltag (payment_latest).
  */
 function ws_transfer_due_date(array $cfg, DateTimeImmutable $invoiceDate): string
 {
-    if (ws_is_early($cfg, $invoiceDate)) {
-        return (string) $cfg['early_bird_until'];
-    }
-    $days = max(1, (int) ($cfg['payment_days'] ?? 7));
+    $days = max(1, (int) ($cfg['payment_days'] ?? 14));
     $due = $invoiceDate->modify('+' . $days . ' days')->format('Y-m-d');
     $latest = (string) ($cfg['payment_latest'] ?? '');
     return ($latest !== '' && $due > $latest) ? $latest : $due;
 }
 
-/** Betrag, den PayPal jetzt berechnet: Frühbucherpreis bei Zahlung bis zum Stichtag. */
-function ws_paypal_amount_due(array $cfg, DateTimeImmutable $now): float
+/** Betrag einer PayPal-Zahlung: steht seit der Anmeldung fest (Anmeldedatum entscheidet). */
+function ws_paypal_amount_due(array $row): float
 {
-    return ws_tariff($cfg, $now)['amount'];
+    return round((float) $row['betrag'], 2);
 }
 
 /** @return 'open'|'full'|'closed' */
@@ -85,23 +76,6 @@ function ws_is_transfer(array $row): bool
     return ($row['zahlungsart'] ?? '') !== WS_PAY_PAYPAL;
 }
 
-/** Rechnung lautet auf den Frühbucherpreis. */
-function ws_invoice_is_early(array $cfg, array $row): bool
-{
-    return $row['tarif'] === 'frueh' && abs((float) $row['betrag'] - (float) $cfg['price_early']) < 0.005;
-}
-
-/**
- * Nachforderung: Überweisung auf eine Frühbucher-Rechnung, die erst nach dem Stichtag eingegangen ist.
- */
-function ws_needs_surcharge(array $cfg, array $row, DateTimeImmutable $now): bool
-{
-    if (!ws_is_transfer($row) || $row['storniert'] === '1' || !ws_invoice_is_early($cfg, $row)) {
-        return false;
-    }
-    return ws_is_paid($row) && $row['bezahlt_am'] > (string) $cfg['early_bird_until'];
-}
-
 /** Überfällig: Überweisungs-Rechnung, Zahlungsziel vorbei, nicht bezahlt, nicht storniert. */
 function ws_is_overdue(array $row, DateTimeImmutable $now): bool
 {
@@ -111,20 +85,6 @@ function ws_is_overdue(array $row, DateTimeImmutable $now): bool
         && !ws_is_paid($row)
         && preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) === 1
         && $now->format('Y-m-d') > $due;
-}
-
-/** Offener Betrag einer überfälligen Rechnung: Frühbucher-Rechnung nach dem Stichtag = regulärer Preis. */
-function ws_amount_open(array $cfg, array $row, DateTimeImmutable $now): float
-{
-    if (ws_invoice_is_early($cfg, $row) && !ws_is_early($cfg, $now)) {
-        return (float) $cfg['price_regular'];
-    }
-    return (float) $row['betrag'];
-}
-
-function ws_surcharge_amount(array $cfg): float
-{
-    return round((float) $cfg['price_regular'] - (float) $cfg['price_early'], 2);
 }
 
 /** Geheimnis für signierte Links (link_secret aus der Config). */
@@ -157,16 +117,24 @@ function ws_pay_link(array $cfg, string $nr): string
     );
 }
 
-/** Hinweis auf Überweisungs-Rechnungen mit Frühbucherpreis */
+/** Hinweis zum Frühbucherrabatt (Website, Mails) */
 function ws_early_bird_notice(array $cfg): string
 {
-    return 'Bei Zahlungseingang nach dem ' . ws_date_de((string) $cfg['early_bird_until'])
-        . ' gilt der reguläre Preis von ' . ws_money((float) $cfg['price_regular']) . '.';
+    return '10 % Frühbucherrabatt bei Anmeldung bis ' . ws_date_de((string) $cfg['early_bird_until']);
 }
 
-/** Hinweis für PayPal-Anmeldungen */
-function ws_paypal_price_notice(array $cfg): string
+/** Relativer Link auf die Danke-Seite (gleiche Signatur wie der Zahlungslink, keine E-Mail in der URL). */
+function ws_thanks_link(array $cfg, string $nr): string
 {
-    return 'Frühbucherpreis ' . ws_money((float) $cfg['price_early']) . ' bei Zahlung bis '
-        . ws_date_de((string) $cfg['early_bird_until']) . ', danach ' . ws_money((float) $cfg['price_regular']) . '.';
+    return 'danke.php?' . http_build_query(['id' => $nr, 't' => ws_pay_token($cfg, $nr)], '', '&', PHP_QUERY_RFC3986);
+}
+
+/** E-Mail teilweise maskiert, z. B. s***@gmail.com */
+function ws_mask_email(string $email): string
+{
+    $at = strrpos($email, '@');
+    if ($at === false || $at === 0) {
+        return '***';
+    }
+    return mb_substr($email, 0, 1) . '***' . substr($email, $at);
 }

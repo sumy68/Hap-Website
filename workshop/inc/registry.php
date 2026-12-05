@@ -10,7 +10,7 @@ final class WsRegistry
     public const COLUMNS = [
         'nr', 'angemeldet_am', 'vorname', 'nachname', 'strasse', 'plz_ort',
         'telefon', 'email', 'tarif', 'betrag', 'bezahlt_am', 'anwesend',
-        'storniert', 'bescheinigung_gesendet', 'nachforderung_gesendet', 'mail_status',
+        'storniert', 'bescheinigung_gesendet', 'mail_status',
         // Zahlung und Rechnung
         'zahlungsart', 'rechnung_nr', 'rechnung_datum', 'zahlungsziel', 'rechnung_gesendet',
         'paypal_order_id', 'transaktion_id', 'erinnerung_gesendet',

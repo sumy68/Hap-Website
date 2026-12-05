@@ -27,7 +27,7 @@ if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
 
 // Honeypot: Bots füllen das versteckte Feld aus -> stillschweigend verwerfen
 if (trim((string) ($_POST['website'] ?? '')) !== '') {
-    header('Location: danke/', true, 303);
+    header('Location: danke.php', true, 303);
     exit;
 }
 
@@ -70,7 +70,6 @@ try {
             'anwesend'       => '0',
             'storniert'      => '0',
             'bescheinigung_gesendet' => '',
-            'nachforderung_gesendet' => '',
             'mail_status'    => 'offen',
             'zahlungsart'    => $payment,
             'rechnung_nr'    => $isTransfer ? $registry->nextInvoiceNumber(ws_invoice_number_prefix($cfg)) : '',
@@ -103,7 +102,7 @@ $payUrl = ws_pay_link($cfg, $row['nr']);
 if ($payment === WS_PAY_TRANSFER) {
     $participantOk = ws_send_invoice($cfg, $registry, $row, 'transfer');
 } else {
-    $confirmation = ws_send_mail($cfg, ws_mail_paypal_confirmation($cfg, $row, $payUrl, ws_paypal_amount_due($cfg, $now)) + [
+    $confirmation = ws_send_mail($cfg, ws_mail_paypal_confirmation($cfg, $row, $payUrl) + [
         'to'            => $row['email'],
         'to_name'       => $row['vorname'] . ' ' . $row['nachname'],
         'reply_to'      => $cfg['org']['email'],
@@ -141,7 +140,7 @@ if ($payment === WS_PAY_PAYPAL) {
     header('Location: ' . $payUrl, true, 303);
     exit;
 }
-header('Location: danke/' . ($participantOk ? '' : '?hinweis=mail'), true, 303);
+header('Location: ' . ws_thanks_link($cfg, $row['nr']), true, 303);
 exit;
 
 // ---------------------------------------------------------------------------

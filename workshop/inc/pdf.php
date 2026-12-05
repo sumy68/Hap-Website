@@ -1,6 +1,6 @@
 <?php
 /**
- * Rechnung und Teilnahmebescheinigung als PDF (tFPDF + DejaVu, Unicode).
+ * Rechnungen (Vorlage A Überweisung, Vorlage B PayPal bezahlt) und Teilnahmebescheinigung als PDF (tFPDF + DejaVu, Unicode).
  */
 declare(strict_types=1);
 
@@ -58,7 +58,8 @@ final class WsPdf extends tFPDF
         if ($this->footerText === '') {
             return;
         }
-        $this->SetY(-20);
+        $lines = substr_count($this->footerText, "\n") + 1;
+        $this->SetY(-(10 + $lines * 3.8));
         $this->color('line', 'draw');
         $this->Line(22, $this->GetY(), 188, $this->GetY());
         $this->Ln(2);
@@ -75,150 +76,144 @@ function ws_pdf_logo(): string
     return is_file($print) ? $print : WS_ROOT . '/../assets/logo.jpg';
 }
 
-function ws_org_footer(array $cfg): string
+/** Geschützte Leerzeichen: Telefonnummern, IBAN, PLZ + Ort und Beträge brechen im PDF nie um. */
+function ws_pdf_nb(string $value): string
+{
+    return str_replace(' ', "\u{00A0}", $value);
+}
+
+/** Fußzeile: Vereinsdaten, Kontakt, Register/Steuernummer, Bankverbindung */
+function ws_org_footer(array $cfg, bool $withBank = true): string
 {
     $org = $cfg['org'];
+    $bank = $cfg['bank'] ?? [];
     $parts = [
-        $org['name'] . ' · ' . $org['street'] . ' · ' . $org['city'],
-        'Telefon ' . $org['phone'] . ' · ' . $org['email'] . ' · ' . $org['web'],
+        $org['name'] . ' · ' . $org['street'] . ' · ' . ws_pdf_nb($org['city']),
+        'Telefon ' . ws_pdf_nb($org['phone']) . ' · Mobil ' . ws_pdf_nb((string) ($org['mobile'] ?? '')) . ' · ' . $org['email'] . ' · ' . $org['web'],
     ];
     $legal = array_filter([
         (string) ($org['register'] ?? ''),
-        ($org['tax_number'] ?? '') !== '' ? 'Steuernummer ' . $org['tax_number'] : '',
+        ws_tax_number($cfg) !== '' ? 'Steuernummer ' . ws_pdf_nb(ws_tax_number($cfg)) : '',
     ]);
     if ($legal) {
         $parts[] = implode(' · ', $legal);
     }
+    if ($withBank && ($bank['iban'] ?? '') !== '') {
+        $parts[] = 'Bankverbindung: ' . $bank['name'] . ' · IBAN ' . ws_pdf_nb($bank['iban']) . ' · BIC ' . $bank['bic'];
+    }
     return implode("\n", $parts);
 }
 
-/** Dokumenttitel */
-function ws_invoice_title(array $cfg): string
+/** Steuernummer aus der Config (leer/TODO = nicht gesetzt) */
+function ws_tax_number(array $cfg): string
 {
-    return 'Rechnung';
+    $v = trim((string) ($cfg['org']['tax_number'] ?? ''));
+    return str_starts_with($v, 'TODO') ? '' : $v;
+}
+
+function ws_tax_note(array $cfg): string
+{
+    $v = trim((string) ($cfg['org']['tax_note'] ?? ''));
+    return str_starts_with($v, 'TODO') ? '' : $v;
+}
+
+/** Rechnung lautet auf "bezahlt" (Vorlage B): PayPal-Zahlung mit Transaktions-ID */
+function ws_invoice_is_paid_template(array $row): bool
+{
+    return $row['zahlungsart'] === WS_PAY_PAYPAL && ws_is_paid($row) && $row['transaktion_id'] !== '';
+}
+
+/** Dokumenttitel: "Rechnung" (Überweisung) bzw. "Rechnung – bezahlt" (PayPal) */
+function ws_invoice_title(array $row): string
+{
+    return ws_invoice_is_paid_template($row) ? 'Rechnung – bezahlt' : 'Rechnung';
+}
+
+/** Positionstext, z. B. Teilnahme Workshop „…“ mit …, 25.12.2026, 11–17 Uhr, Ingolstadt */
+function ws_invoice_position(array $cfg): string
+{
+    $e = $cfg['event'];
+    $short = static fn(string $t): string => preg_replace('/:00$/', '', $t);
+    $city = (string) ($e['city'] ?? preg_replace('/^\d{5}\s*/', '', (string) $cfg['org']['city']));
+    return 'Teilnahme Workshop „' . $e['title'] . '“ mit ' . $e['speaker'] . ', ' . ws_date_de($e['date']) . ', '
+        . $short($e['time_from']) . '–' . $short($e['time_to']) . ' Uhr, ' . $city;
 }
 
 /**
- * Rechnung als PDF.
- * Überweisung: Zahlungsziel, Bankverbindung, Verwendungszweck = Rechnungsnummer.
- * PayPal: Vermerk "Bezahlt am … per PayPal (Transaktions-ID …)".
+ * Rechnung als PDF, zwei Vorlagen mit gleichem Grundlayout:
+ * A (Überweisung): Rechnungsdatum = Anmeldetag, "Zahlbar bis … ohne Abzug", Bankverbindung, Verwendungszweck = Rechnungsnummer.
+ * B (PayPal):      Rechnungsdatum = Zahlungstag, "Betrag dankend erhalten am … per PayPal", Transaktions-ID, keine Zahlungsaufforderung.
  * @return string PDF-Binärdaten
  */
 function ws_invoice_pdf(array $cfg, array $row): string
 {
     $event = $cfg['event'];
     $org = $cfg['org'];
-    $amount = (float) $row['betrag'];
+    $paid = ws_invoice_is_paid_template($row);
     $invoiceNr = $row['rechnung_nr'] !== '' ? $row['rechnung_nr'] : $row['nr'];
-    $invoiceDate = ws_date_de($row['rechnung_datum'] !== '' ? $row['rechnung_datum'] : $row['angemeldet_am']);
-    $paidByPaypal = $row['zahlungsart'] === WS_PAY_PAYPAL && ws_is_paid($row) && $row['transaktion_id'] !== '';
+    $invoiceDate = ws_date_de($row['rechnung_datum'] !== '' ? $row['rechnung_datum'] : ($paid ? $row['bezahlt_am'] : $row['angemeldet_am']));
+    $title = ws_invoice_title($row);
 
     $pdf = new WsPdf();
-    $pdf->SetTitle('Rechnung ' . $invoiceNr);
+    $pdf->SetTitle($title . ' ' . $invoiceNr);
     $pdf->SetAuthor($org['name']);
     $pdf->footerText = ws_org_footer($cfg);
     $pdf->AddPage();
 
-    $pdf->colorBar(0, 0, 210, 2.2);
-    $pdf->Image(ws_pdf_logo(), 150, 14, 38);
+    $pdf->colorBar(0, 0, 210, 1.6);
+    ws_pdf_letterhead($pdf, $cfg, $row);
 
-    // Absenderzeile + Empfänger
-    $pdf->SetXY(22, 50);
-    $pdf->SetFont('DejaVu', '', 7.5);
-    $pdf->color('muted');
-    $pdf->Cell(0, 4, $org['name'] . ' · ' . $org['street'] . ' · ' . $org['city'], 0, 1);
-    $pdf->Ln(2);
-    $pdf->SetFont('DejaVu', '', 10.5);
-    $pdf->color('ink');
-    $pdf->MultiCell(90, 5.2, $row['vorname'] . ' ' . $row['nachname'] . "\n" . $row['strasse'] . "\n" . $row['plz_ort'], 0, 'L');
-
-    // Metadaten rechts
+    // Rechnungsdaten rechts
     $meta = [
-        ['Rechnungsnr.', $invoiceNr],
+        ['Rechnungsnummer', $invoiceNr],
         ['Rechnungsdatum', $invoiceDate],
-        ['Anmeldenr.', $row['nr']],
+        ['Anmeldenummer', $row['nr']],
         ['Leistungsdatum', ws_date_de($event['date'])],
     ];
-    $y = 54;
+    if (ws_tax_number($cfg) !== '') {
+        $meta[] = ['Steuernummer', ws_pdf_nb(ws_tax_number($cfg))];
+    }
+    $y = 78;
     foreach ($meta as [$label, $value]) {
-        $pdf->SetXY(118, $y);
-        $pdf->SetFont('DejaVu', '', 9);
+        $pdf->SetXY(122, $y);
+        $pdf->SetFont('DejaVu', '', 8.5);
         $pdf->color('muted');
-        $pdf->Cell(32, 5, $label, 0, 0);
-        $pdf->SetFont('DejaVu', 'B', 9);
+        $pdf->Cell(30, 5, $label, 0, 0);
+        $pdf->SetFont('DejaVu', $label === 'Rechnungsnummer' ? 'B' : '', 8.5);
         $pdf->color('ink');
-        $pdf->Cell(38, 5, $value, 0, 0, 'R');
-        $y += 6;
+        $pdf->Cell(36, 5, $value, 0, 0, 'R');
+        $y += 5.2;
     }
 
     // Titel
-    $pdf->SetXY(22, 100);
-    $pdf->SetFont('DejaVu', 'B', 18);
+    $pdf->SetXY(22, 80);
+    $pdf->SetFont('DejaVu', 'B', 17);
     $pdf->color('ink');
-    $pdf->Cell(0, 9, 'Rechnung', 0, 1);
+    $pdf->Cell(95, 9, $title, 0, 1);
+    $pdf->SetY(max($pdf->GetY(), $y) + 5);
     $pdf->SetFont('DejaVu', '', 10);
-    $pdf->color('muted');
-    $pdf->MultiCell(0, 5.2, 'Vielen Dank für deine Anmeldung. Wir berechnen dir folgende Leistung:', 0, 'L');
+    $pdf->MultiCell(0, 5.2, 'Guten Tag ' . trim($row['vorname'] . ' ' . $row['nachname']) . ',' . "\n"
+        . ($paid
+            ? 'vielen Dank für Ihre Anmeldung und Ihre Zahlung. Wir berechnen Ihnen folgende Leistung:'
+            : 'vielen Dank für Ihre Anmeldung. Wir berechnen Ihnen folgende Leistung:'), 0, 'L');
+    $pdf->Ln(4);
+
+    ws_pdf_items($pdf, $cfg, $row);
+
     $pdf->Ln(5);
-
-    // Tabelle
-    $pdf->color('line', 'draw');
-    $pdf->SetFont('DejaVu', 'B', 9);
-    $pdf->color('muted');
-    $pdf->Cell(12, 7, 'Pos.', 'B', 0);
-    $pdf->Cell(118, 7, 'Leistung', 'B', 0);
-    $pdf->Cell(36, 7, 'Betrag', 'B', 1, 'R');
-
-    $pdf->Ln(2);
-    $startY = $pdf->GetY();
-    $pdf->SetFont('DejaVu', '', 10);
-    $pdf->color('ink');
-    $pdf->Cell(12, 5.5, '1', 0, 0);
-    $pdf->SetFont('DejaVu', 'B', 10);
-    $pdf->MultiCell(118, 5.5, 'Teilnahme Workshop „' . $event['title'] . '“ am ' . ws_date_de($event['date']), 0, 'L');
-    $pdf->SetX(34);
-    $pdf->SetFont('DejaVu', '', 9);
-    $pdf->color('muted');
-    $pdf->MultiCell(118, 4.8,
-        $event['time_from'] . '–' . $event['time_to'] . ' Uhr · Referent: ' . $event['speaker'] . "\n"
-        . 'Ort: ' . $event['venue'] . "\n"
-        . ($row['tarif'] === 'frueh' ? 'Frühbucherpreis (10 % Rabatt)' : 'Regulärer Preis'),
-        0, 'L');
-    $endY = $pdf->GetY();
-    $pdf->SetXY(152, $startY);
-    $pdf->SetFont('DejaVu', '', 10);
-    $pdf->color('ink');
-    $pdf->Cell(36, 5.5, ws_money($amount), 0, 0, 'R');
-    $pdf->SetY($endY + 3);
-    $pdf->Line(22, $pdf->GetY(), 188, $pdf->GetY());
-    $pdf->Ln(3);
-
-    $pdf->SetFont('DejaVu', 'B', 11);
-    $pdf->Cell(130, 7, 'Gesamtbetrag', 0, 0);
-    $pdf->Cell(36, 7, ws_money($amount), 0, 1, 'R');
-
-    $taxNote = trim((string) ($org['tax_note'] ?? ''));
-    if ($taxNote !== '') {
-        $pdf->SetFont('DejaVu', '', 8.5);
-        $pdf->color('muted');
-        $pdf->MultiCell(0, 4.5, $taxNote, 0, 'L');
-    }
-
-    $pdf->Ln(8);
-    if ($paidByPaypal) {
-        ws_pdf_paid_box($pdf, 'Bezahlt am ' . ws_date_de($row['bezahlt_am']) . ' per PayPal (Transaktions-ID ' . $row['transaktion_id'] . ')',
-            'Vielen Dank, der Betrag ist vollständig beglichen. Dein Platz ist fest reserviert.');
+    if ($paid) {
+        ws_pdf_paid_note($pdf, $row);
     } else {
         ws_pdf_transfer_block($pdf, $cfg, $row, $invoiceNr);
     }
 
-    $pdf->Ln(5);
-    $pdf->SetFont('DejaVu', 'B', 9);
+    $pdf->Ln(4);
+    $pdf->SetFont('DejaVu', 'B', 8.5);
     $pdf->color('ink');
-    $pdf->Cell(0, 5, 'Stornobedingungen', 0, 1);
+    $pdf->Cell(0, 4.8, 'Stornobedingungen', 0, 1);
     $pdf->SetFont('DejaVu', '', 8.5);
     $pdf->color('muted');
-    $pdf->MultiCell(0, 4.5,
+    $pdf->MultiCell(0, 4.4,
         'Bis einschließlich 15.12.2026 kostenfrei, vom 16.12. bis 23.12.2026 50 %, ab 24.12.2026 100 % der Teilnahmegebühr. '
         . 'Stornierung schriftlich per E-Mail an ' . $cfg['cancel_email'] . '. Es gelten die Bedingungen der Teilnahmevereinbarung.',
         0, 'L');
@@ -226,66 +221,160 @@ function ws_invoice_pdf(array $cfg, array $row): string
     return $pdf->Output('S');
 }
 
-/** Grüner Vermerk "bezahlt" */
-function ws_pdf_paid_box(WsPdf $pdf, string $headline, string $text): void
+/** Briefkopf: Logo und Absender rechts, Empfänger im Adressfeld links */
+function ws_pdf_letterhead(WsPdf $pdf, array $cfg, array $row): void
 {
-    $boxY = $pdf->GetY();
-    $pdf->color('green', 'fill');
-    $pdf->Rect(22, $boxY, 1.4, 13, 'F');
-    $pdf->SetXY(26, $boxY + 0.6);
-    $pdf->SetFont('DejaVu', 'B', 10);
-    $pdf->color('ink');
-    $pdf->MultiCell(162, 5.2, $headline, 0, 'L');
-    $pdf->SetX(26);
-    $pdf->SetFont('DejaVu', '', 9);
+    $org = $cfg['org'];
+    $pdf->Image(ws_pdf_logo(), 154, 12, 34);
+
+    $sender = [
+        [$org['name'], 'B'],
+        [$org['street'], ''],
+        [ws_pdf_nb($org['city']), ''],
+        ['Telefon ' . ws_pdf_nb($org['phone']), ''],
+    ];
+    if (($org['mobile'] ?? '') !== '') {
+        $sender[] = ['Mobil ' . ws_pdf_nb($org['mobile']), ''];
+    }
+    $sender[] = [$org['email'], ''];
+    $sender[] = [$org['web'], ''];
+    $y = 42;
+    foreach ($sender as [$line, $style]) {
+        $pdf->SetXY(122, $y);
+        $pdf->SetFont('DejaVu', $style, 8.5);
+        $pdf->color($style === 'B' ? 'ink' : 'muted');
+        $pdf->Cell(66, 4.3, $line, 0, 0, 'R');
+        $y += 4.3;
+    }
+
+    // Adressfeld (Fensterumschlag DIN 5008: links 20 mm, oben 45 mm)
+    $pdf->SetXY(22, 47);
+    $pdf->SetFont('DejaVu', '', 7);
     $pdf->color('muted');
-    $pdf->MultiCell(162, 4.8, $text, 0, 'L');
-    $pdf->SetY(max($pdf->GetY(), $boxY + 13) + 2);
+    $pdf->Cell(90, 4, $org['name'] . ' · ' . $org['street'] . ' · ' . ws_pdf_nb($org['city']), 0, 1);
+    $pdf->color('line', 'draw');
+    $pdf->Line(22, 51.2, 100, 51.2);
+    $pdf->SetXY(22, 54);
+    $pdf->SetFont('DejaVu', '', 10.5);
+    $pdf->color('ink');
+    $pdf->MultiCell(90, 5.2, trim($row['vorname'] . ' ' . $row['nachname']) . "\n" . $row['strasse'] . "\n" . ws_pdf_nb($row['plz_ort']), 0, 'L');
 }
 
-/** Zahlungsziel, Frühbucher-Hinweis und Bankverbindung */
+/** Positionstabelle mit Einzelpreis und Gesamtbetrag */
+function ws_pdf_items(WsPdf $pdf, array $cfg, array $row): void
+{
+    $amount = (float) $row['betrag'];
+    $pdf->color('line', 'draw');
+    $pdf->SetFont('DejaVu', 'B', 8.5);
+    $pdf->color('muted');
+    $pdf->Cell(10, 7, 'Pos.', 'B', 0);
+    $pdf->Cell(96, 7, 'Leistung', 'B', 0);
+    $pdf->Cell(14, 7, 'Menge', 'B', 0, 'C');
+    $pdf->Cell(23, 7, 'Einzelpreis', 'B', 0, 'R');
+    $pdf->Cell(23, 7, 'Gesamt', 'B', 1, 'R');
+
+    $pdf->Ln(2.5);
+    $startY = $pdf->GetY();
+    $pdf->SetFont('DejaVu', '', 9.5);
+    $pdf->color('ink');
+    $pdf->Cell(10, 5.2, '1', 0, 0);
+    $pdf->MultiCell(94, 5.2, ws_invoice_position($cfg), 0, 'L');
+    $pdf->SetX(32);
+    $pdf->SetFont('DejaVu', '', 8.5);
+    $pdf->color('muted');
+    $pdf->MultiCell(94, 4.6, $row['tarif'] === 'frueh'
+        ? 'Frühbucherpreis (10 % Rabatt bei Anmeldung bis ' . ws_date_de((string) $cfg['early_bird_until']) . ')'
+        : 'Regulärer Preis', 0, 'L');
+    $endY = $pdf->GetY();
+    $pdf->SetXY(128, $startY);
+    $pdf->SetFont('DejaVu', '', 9.5);
+    $pdf->color('ink');
+    $pdf->Cell(14, 5.2, '1', 0, 0, 'C');
+    $pdf->Cell(23, 5.2, ws_money($amount), 0, 0, 'R');
+    $pdf->Cell(23, 5.2, ws_money($amount), 0, 0, 'R');
+    $pdf->SetY($endY + 3);
+    $pdf->color('line', 'draw');
+    $pdf->Line(22, $pdf->GetY(), 188, $pdf->GetY());
+    $pdf->Ln(2.5);
+
+    $pdf->SetFont('DejaVu', 'B', 11);
+    $pdf->color('ink');
+    $pdf->Cell(143, 7, 'Gesamtbetrag', 0, 0);
+    $pdf->Cell(23, 7, ws_money($amount), 0, 1, 'R');
+
+    $taxNote = ws_tax_note($cfg);
+    if ($taxNote !== '') {
+        $pdf->Ln(1);
+        $pdf->SetFont('DejaVu', '', 8.5);
+        $pdf->color('muted');
+        $pdf->MultiCell(0, 4.4, $taxNote, 0, 'L');
+    }
+}
+
+/** Vorlage B: Vermerk "Betrag dankend erhalten" mit Transaktions-ID */
+function ws_pdf_paid_note(WsPdf $pdf, array $row): void
+{
+    $boxY = $pdf->GetY();
+    $height = 17;
+    $pdf->SetFillColor(243, 247, 239);
+    $pdf->Rect(22, $boxY, 166, $height, 'F');
+    $pdf->color('green', 'fill');
+    $pdf->Rect(22, $boxY, 1.4, $height, 'F');
+    $pdf->SetXY(28, $boxY + 3);
+    $pdf->SetFont('DejaVu', 'B', 11);
+    $pdf->color('ink');
+    $pdf->Cell(0, 5.5, 'Betrag dankend erhalten am ' . ws_date_de($row['bezahlt_am']) . ' per PayPal', 0, 1);
+    $pdf->SetX(28);
+    $pdf->SetFont('DejaVu', '', 9);
+    $pdf->color('muted');
+    $pdf->Cell(0, 5, 'Transaktions-ID: ' . $row['transaktion_id'] . ' · Die Rechnung ist vollständig beglichen.', 0, 1);
+    $pdf->SetY($boxY + $height);
+}
+
+/** Vorlage A: Zahlungsziel und gut sichtbarer Überweisungsblock */
 function ws_pdf_transfer_block(WsPdf $pdf, array $cfg, array $row, string $invoiceNr): void
 {
     $bank = $cfg['bank'];
-    $due = $row['zahlungsziel'] !== '' ? ws_date_de($row['zahlungsziel']) : '';
     $pdf->SetFont('DejaVu', 'B', 10.5);
     $pdf->color('ink');
-    $pdf->Cell(0, 6, $due !== ''
-        ? 'Bitte überweise ' . ws_money((float) $row['betrag']) . ' bis spätestens ' . $due . '.'
-        : 'Bitte überweise ' . ws_money((float) $row['betrag']) . '.', 0, 1);
+    $pdf->Cell(0, 6, $row['zahlungsziel'] !== ''
+        ? 'Zahlbar bis ' . ws_date_de($row['zahlungsziel']) . ' ohne Abzug.'
+        : 'Zahlbar sofort ohne Abzug.', 0, 1);
+    $pdf->Ln(2);
 
-    if (ws_invoice_is_early($cfg, $row)) {
-        $pdf->Ln(1);
-        $boxY = $pdf->GetY();
-        $pdf->color('berry', 'fill');
-        $pdf->Rect(22, $boxY, 1.4, 6.5, 'F');
-        $pdf->SetXY(26, $boxY + 0.8);
-        $pdf->SetFont('DejaVu', 'B', 9);
-        $pdf->color('ink');
-        $pdf->MultiCell(162, 4.9, ws_early_bird_notice($cfg), 0, 'L');
-        $pdf->SetY(max($pdf->GetY(), $boxY + 6.5) + 2);
-    }
-
-    $pdf->SetFont('DejaVu', '', 9.5);
-    $pdf->Ln(1);
     $lines = [
         ['Kontoinhaber', $bank['holder']],
-        ['IBAN', $bank['iban']],
+        ['IBAN', ws_pdf_nb($bank['iban'])],
         ['BIC', $bank['bic']],
         ['Bank', $bank['name']],
+        ['Betrag', ws_money((float) $row['betrag'])],
         ['Verwendungszweck', $invoiceNr],
     ];
+    $boxY = $pdf->GetY();
+    $height = 10 + count($lines) * 5.3 + 3;
+    $pdf->SetFillColor(240, 247, 247);
+    $pdf->Rect(22, $boxY, 166, $height, 'F');
+    $pdf->color('teal', 'fill');
+    $pdf->Rect(22, $boxY, 1.4, $height, 'F');
+    $pdf->SetXY(28, $boxY + 3);
+    $pdf->SetFont('DejaVu', 'B', 10.5);
+    $pdf->color('ink');
+    $pdf->Cell(0, 6, 'Bitte überweisen Sie den Betrag an:', 0, 1);
+    $pdf->Ln(1);
     foreach ($lines as [$label, $value]) {
+        $strong = in_array($label, ['IBAN', 'Verwendungszweck', 'Betrag'], true);
+        $pdf->SetX(28);
+        $pdf->SetFont('DejaVu', '', 9.5);
         $pdf->color('muted');
-        $pdf->Cell(38, 5.4, $label, 0, 0);
+        $pdf->Cell(38, 5.3, $label, 0, 0);
+        $pdf->SetFont('DejaVu', $strong ? 'B' : '', 9.5);
         $pdf->color('ink');
-        $pdf->SetFont('DejaVu', $label === 'Verwendungszweck' ? 'B' : '', 9.5);
-        $pdf->Cell(0, 5.4, $value, 0, 1);
+        $pdf->Cell(0, 5.3, $value, 0, 1);
     }
-    $pdf->SetFont('DejaVu', '', 9);
-    $pdf->Ln(2);
+    $pdf->SetY($boxY + $height + 2);
+    $pdf->SetFont('DejaVu', '', 8.5);
     $pdf->color('muted');
-    $pdf->MultiCell(0, 4.8, 'Bitte gib als Verwendungszweck nur die Rechnungsnummer an. Dein Platz ist nach Zahlungseingang fest reserviert.', 0, 'L');
+    $pdf->MultiCell(0, 4.4, 'Bitte geben Sie als Verwendungszweck nur die Rechnungsnummer an. Ihr Platz ist nach Zahlungseingang fest reserviert.', 0, 'L');
 }
 
 /**

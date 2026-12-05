@@ -48,8 +48,8 @@ if (!ws_paypal_enabled($cfg)) {
         . '<div class="pillar ws-box"><p>Die Zahlung per PayPal ist im Moment leider nicht möglich. Bitte versuche es später erneut oder melde dich bei uns, dann schicken wir dir eine Rechnung zur Überweisung.</p>' . $contact . '</div>', 503);
 }
 
-$amount = ws_paypal_amount_due($cfg, $now);
-$isEarly = ws_is_early($cfg, $now);
+$amount = ws_paypal_amount_due($row);
+$isEarly = $row['tarif'] === 'frueh';
 $event = $cfg['event'];
 $mode = ws_paypal_mode($cfg);
 $settings = ws_paypal_settings($cfg);
@@ -67,7 +67,7 @@ if ($mode !== 'mock') {
 $scripts[] = 'bezahlen.js?v=1';
 
 $priceNote = $isEarly
-    ? '<strong>Frühbucherpreis bei Zahlung bis ' . h(ws_date_de((string) $cfg['early_bird_until'])) . '</strong> – danach <span class="nowrap">' . h(ws_money((float) $cfg['price_regular'])) . '</span>'
+    ? '<strong>Frühbucherpreis</strong> – ' . h(ws_early_bird_notice($cfg))
     : 'Regulärer Preis';
 $mockButton = $mode === 'mock'
     ? '<button class="btn btn--primary" type="button" data-ws-mock-pay>Test-Zahlung ausführen (Dry-Run, kein echtes Geld)</button>'

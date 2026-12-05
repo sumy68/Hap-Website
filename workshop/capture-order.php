@@ -2,7 +2,7 @@
 /**
  * Schließt eine PayPal-Order ab (Capture) und prüft Status COMPLETED, Betrag, Währung
  * und Anmeldenummer (custom_id). Danach: Zahlung buchen, Rechnungsnummer vergeben,
- * Rechnung mit Vermerk "bezahlt" mailen. Antwort: {"ok": true, "redirect": "danke/?bezahlt=1"}
+ * Rechnung mit Vermerk "bezahlt" mailen. Antwort: {"ok": true, "redirect": "danke.php?id=…&t=…"}
  */
 declare(strict_types=1);
 
@@ -11,7 +11,6 @@ require __DIR__ . '/inc/paypal.php';
 
 ['cfg' => $cfg, 'registry' => $registry, 'row' => $row, 'input' => $input] = ws_paypal_endpoint_request();
 
-const WS_THANKS_PAID = 'danke/?bezahlt=1';
 $generic = 'Die Zahlung konnte nicht automatisch bestätigt werden. Wir prüfen das und melden uns bei dir. Bitte nicht erneut bezahlen.';
 
 $orderId = (string) ($input['orderID'] ?? '');
@@ -20,11 +19,11 @@ if ($info === null || $info['nr'] !== $row['nr']) {
     ws_json(['ok' => false, 'message' => 'Unbekannte Zahlung. Bitte starte die Zahlung erneut.'], 400);
 }
 
-// Order vor dem Stichtag angelegt, aber erst danach freigegeben: nicht zum alten Preis abbuchen
-$dueNow = ws_paypal_amount_string(ws_paypal_amount_due($cfg, ws_now()));
+// Order über einen anderen Betrag als die Anmeldung (z. B. Betrag im Admin geändert): nicht abbuchen
+$dueNow = ws_paypal_amount_string(ws_paypal_amount_due($row));
 if ($info['amount'] !== $dueNow) {
     ws_log('capture-order ' . $row['nr'] . ': Order über ' . $info['amount'] . ' EUR, jetzt fällig ' . $dueNow . ' EUR – neu starten');
-    ws_json(['ok' => false, 'restart' => true, 'message' => 'Der Preis hat sich inzwischen geändert (' . ws_money((float) $dueNow) . '). Bitte lade die Seite neu und bezahle erneut – abgebucht wurde nichts.']);
+    ws_json(['ok' => false, 'restart' => true, 'message' => 'Der Betrag hat sich geändert (' . ws_money((float) $dueNow) . '). Bitte lade die Seite neu und bezahle erneut – abgebucht wurde nichts.']);
 }
 
 try {
@@ -70,6 +69,6 @@ try {
     ws_json(['ok' => false, 'message' => 'Deine Zahlung ist eingegangen, die Bestätigung dauert aber noch einen Moment. Die Rechnung kommt per E-Mail. Bitte nicht erneut bezahlen.'], 502);
 }
 if (in_array($outcome['result'], ['ok', 'duplicate'], true)) {
-    ws_json(['ok' => true, 'redirect' => WS_THANKS_PAID]);
+    ws_json(['ok' => true, 'redirect' => ws_thanks_link($cfg, $row['nr'])]);
 }
 ws_json(['ok' => false, 'message' => $generic], 409);

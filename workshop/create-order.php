@@ -1,7 +1,7 @@
 <?php
 /**
  * Legt eine PayPal-Order an. Der Betrag wird hier berechnet (nie aus dem Browser):
- * Frühbucherpreis bei Zahlung bis einschließlich Stichtag (Europe/Berlin), sonst regulär.
+ * Der Betrag steht seit der Anmeldung fest (Anmeldedatum entscheidet über den Frühbucherpreis).
  * Antwort: {"orderID": "…"}
  */
 declare(strict_types=1);
@@ -20,7 +20,7 @@ if ($now->format('Y-m-d') > (string) $cfg['event']['date']) {
 }
 
 try {
-    $orderId = ws_paypal_create_order($cfg, $registry, $row, ws_paypal_amount_due($cfg, $now));
+    $orderId = ws_paypal_create_order($cfg, $registry, $row, ws_paypal_amount_due($row));
 } catch (Throwable $e) {
     ws_log('create-order ' . $row['nr'] . ': ' . $e->getMessage());
     ws_json(['message' => 'Die Zahlung konnte gerade nicht gestartet werden. Bitte versuche es in ein paar Minuten erneut.'], 502);

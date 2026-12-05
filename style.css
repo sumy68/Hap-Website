@@ -2585,7 +2585,6 @@ main.section.ws-page .ws-doc p{ font-size: .95rem; }
 .ws-field input[type="file"]{ width: 100%; }
 .ws-admin__table input[type="date"]{ font: inherit; padding: 4px 6px; border:1px solid var(--line); border-radius: 8px; }
 .ws-admin__table td small{ display:block; }
-.ws-admin__mini{ display:flex; gap:4px; align-items:center; font-size:.8rem; color: var(--muted); margin-top:4px; }
 
 /* Navigation: kein Umbruch der Menüpunkte auf kleinen Desktops/Tablets */
 @media (min-width: 781px) and (max-width: 1100px){

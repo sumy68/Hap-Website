@@ -11,3 +11,6 @@ _data/*
 workshop/lib/tfpdf/font/unifont/*.mtx.php
 workshop/lib/tfpdf/font/unifont/*.cw.dat
 workshop/lib/tfpdf/font/unifont/*.cw127.php
+
+# Muster-PDFs zur Ansicht (nur lokal)
+_vorschau/

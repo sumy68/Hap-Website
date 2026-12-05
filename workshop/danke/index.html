@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Anmeldung eingegangen – Workshop 25.12.2026 – HappINess e. V.</title>
-    <link rel="stylesheet" href="../../style.css?v=4" />
+    <link rel="stylesheet" href="../../style.css?v=5" />
   </head>
 
   <body>
@@ -13,31 +13,18 @@
 
     <main class="section ws-page">
       <div class="container ws-narrow">
-        <h1 class="ws-title" data-ws-thanks-title>Anmeldung eingegangen</h1>
+        <h1 class="ws-title">Vielen Dank für Ihre Anmeldung!</h1>
 
         <div class="pillar ws-box ws-thanks">
-          <p class="ws-lead" data-ws-thanks-ok>
-            Vielen Dank! Deine Rechnung ist per E-Mail unterwegs. Bitte überweise
-            den Betrag bis zum Zahlungsziel auf der Rechnung und gib als
-            Verwendungszweck die Rechnungsnummer an.
+          <p class="ws-lead">
+            Ihre Anmeldung ist bei uns eingegangen. Die E-Mail mit Ihrer
+            Rechnung bzw. Anmeldebestätigung ist unterwegs. Bitte schauen Sie
+            in Ihr E-Mail-Postfach, auch im Spam- bzw. Werbung-Ordner.
           </p>
-          <p class="ws-lead" data-ws-thanks-paid hidden>
-            Vielen Dank, deine Zahlung ist eingegangen! Deine Rechnung ist per
-            E-Mail unterwegs, dein Platz ist fest reserviert.
-          </p>
-          <p class="ws-lead" data-ws-thanks-mail hidden>
-            Vielen Dank! Deine Anmeldung ist gespeichert, die E-Mail mit deiner
-            Rechnung konnte aber gerade nicht verschickt werden. Wir melden uns
-            schnellstmöglich bei dir.
-          </p>
-          <p class="ws-text">
-            <span data-ws-thanks-reserved>Dein Platz ist nach Zahlungseingang fest reserviert.</span> Keine Mail
-            bekommen? Schau bitte im Spam-Ordner nach oder melde dich bei uns:
-          </p>
+          <p class="ws-text">Bei Problemen erreichen Sie uns unter:</p>
           <p class="ws-contacts">
-            <a class="ws-contact" href="tel:+4984195169774">Telefon 0841&nbsp;95169774</a>
-            <a class="ws-contact" href="tel:+491781126044">Mobil +49&nbsp;178&nbsp;1126044</a>
             <a class="ws-contact" href="mailto:info@happiness-ev.com">info@happiness-ev.com</a>
+            <a class="ws-contact" href="tel:+4984195169774">Telefon 0841&nbsp;95169774</a>
           </p>
           <div class="btn-row">
             <a class="btn btn--primary" href="../">Zur Workshop-Seite</a>
@@ -47,23 +34,6 @@
     </main>
 
     <div id="site-footer"></div>
-    <script src="../../main.js?v=4"></script>
-    <script>
-      (() => {
-        const params = new URLSearchParams(location.search);
-        const show = (key) => {
-          document.querySelector("[data-ws-thanks-ok]").hidden = true;
-          document.querySelector(`[data-ws-thanks-${key}]`).hidden = false;
-        };
-        if (params.get("bezahlt") === "1") {
-          show("paid");
-          document.querySelector("[data-ws-thanks-title]").textContent = "Zahlung erhalten";
-          document.querySelector("[data-ws-thanks-reserved]").hidden = true;
-          document.title = "Zahlung erhalten – Workshop 25.12.2026 – HappINess e. V.";
-        } else if (params.get("hinweis") === "mail") {
-          show("mail");
-        }
-      })();
-    </script>
+    <script src="../../main.js?v=5"></script>
   </body>
 </html>

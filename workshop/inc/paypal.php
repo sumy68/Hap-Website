@@ -273,14 +273,11 @@ function ws_paypal_finalize(array $cfg, WsRegistry $registry, array $capture, st
         if (ws_is_paid($row) || $row['transaktion_id'] !== '' || $row['storniert'] === '1') {
             return ['result' => 'conflict', 'row' => $row];
         }
-        $amount = (float) $capture['value'];
         $changes = [
             'zahlungsart'       => WS_PAY_PAYPAL,
             'bezahlt_am'        => $now->format('Y-m-d'),
             'transaktion_id'    => $capture['id'],
             'paypal_order_id'   => $capture['order_id'],
-            'betrag'            => ws_paypal_amount_string($amount),
-            'tarif'             => ws_tariff_for_amount($cfg, $amount),
             'rechnung_nr'       => $registry->nextInvoiceNumber(ws_invoice_number_prefix($cfg)),
             'rechnung_datum'    => $now->format('Y-m-d'),
             'zahlungsziel'      => '',

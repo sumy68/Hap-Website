@@ -68,7 +68,7 @@
 
     priceEl.textContent = euro(status.price);
     if (status.tariff === "frueh") {
-      noteEl.innerHTML = `<strong>10&nbsp;% Frühbucherrabatt bei Anmeldung und Zahlung bis ${formatDate(status.early_until)}</strong> – danach <span class="nowrap">${euro(status.price_regular)}</span>`;
+      noteEl.innerHTML = `<strong>10&nbsp;% Frühbucherrabatt bei Anmeldung bis <span class="nowrap">${formatDate(status.early_until)}</span></strong> – danach <span class="nowrap">${euro(status.price_regular)}</span>`;
     } else {
       noteEl.textContent = "Regulärer Preis";
     }
