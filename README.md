@@ -28,6 +28,10 @@ Betrifft `datenschutz/index.html`. Der sichtbare Text trifft zu diesen Punkten b
 - Mögliche Übermittlung ins Vereinigte Königreich klären: Der Anbieter sitzt in London, speichert laut eigenen Angaben aber auf Servern in EU-Regionen (AWS). Prüfen, ob trotzdem Zugriffe oder Übermittlungen aus dem Vereinigten Königreich stattfinden, und ggf. die Rechtsgrundlage nennen.
 - Speicherdauer bei Forminit ergänzen.
 
+### PayPal (Workshop-Zahlung)
+
+- Anschrift (22-24 Boulevard Royal, L-2449 Luxemburg) und Garantie für die USA-Übermittlung (Data Privacy Framework bzw. Standardvertragsklauseln) gegen die aktuelle PayPal-Datenschutzerklärung prüfen; die Seite war beim Ergänzen am 05.12.2026 nicht automatisch abrufbar.
+
 ## Workshop 25.12.2026 (`/workshop/`)
 
 - Seite `workshop/index.html`, Anmeldung `workshop/anmelden.php` (PHP, All-Inkl), Danke-Seite `workshop/danke.php?id=…&t=…` (signiert, zeigt die E-Mail maskiert aus der Anmeldung; `workshop/danke/` ist nur noch allgemeiner Rückfall).
