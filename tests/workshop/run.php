@@ -349,6 +349,12 @@ check(!str_contains($pdf, 'dankend erhalten') && !str_contains($pdf, 'bezahlt') 
 $thanks = http('GET', '/workshop/' . $loc);
 check($thanks['status'] === 200 && str_contains($thanks['body'], 'Vielen Dank für Ihre Anmeldung!') && str_contains($thanks['body'], 'a***@example.org') && !str_contains($thanks['body'], 'ayse@example.org'), 'Danke-Seite: maskierte E-Mail aus der Anmeldung');
 check(str_contains($thanks['body'], 'Spam') && str_contains($thanks['body'], '139,50') && str_contains($thanks['body'], '19.12.2026') && str_contains($thanks['body'], 'RE-WS-2026-001') && str_contains($thanks['body'], '0841&nbsp;95169774'), 'Danke-Seite: Betrag, Zahlungsziel, Verwendungszweck, Kontakt');
+check(str_contains($thanks['body'], '<section class="ws-block" lang="tr">') && str_contains($thanks['body'], 'Kaydınız için teşekkür ederiz!')
+    && str_contains($thanks['body'], 'Faturanız az önce <strong class="nowrap">a***@example.org</strong> adresine gönderildi. Lütfen e-posta kutunuzu kontrol edin. E-postayı bulamazsanız lütfen spam (istenmeyen) klasörünü de kontrol edin.'),
+    'Danke-Seite: türkischer Block mit lang="tr" und maskierter E-Mail');
+check(str_contains($thanks['body'], 'Betrag / <span lang="tr">Tutar</span>') && str_contains($thanks['body'], 'Zahlbar bis / <span lang="tr">Son ödeme tarihi</span>')
+    && str_contains($thanks['body'], 'Verwendungszweck / <span lang="tr">Havale açıklaması</span>') && str_contains($thanks['body'], 'Fragen? / <span lang="tr">Sorularınız mı var?</span>'),
+    'Danke-Seite: zweisprachige Labels und Kontaktzeile');
 $bad = http('GET', '/workshop/danke.php?id=WS-2026-001&t=falsch');
 check($bad['status'] === 200 && !str_contains($bad['body'], 'a***@') && !str_contains($bad['body'], 'RE-WS-2026-001'), 'Danke-Seite mit falscher Signatur: keine Daten');
 
@@ -418,6 +424,7 @@ check(str_contains($pdf, 'Rechnung – bezahlt') && str_contains($pdf, 'Betrag d
 check(preg_match('/Rechnungsdatum\s+14\.12\.2026/', $pdf) === 1 && preg_match('/Leistungsdatum\s+25\.12\.2026/', $pdf) === 1, 'PDF: Rechnungsdatum = Zahlungsdatum, Leistungsdatum 25.12.');
 check(!str_contains($pdf, 'Zahlbar bis') && !str_contains($pdf, 'Bitte überweisen') && str_contains($pdf, '139,50'), 'PDF: keine Zahlungsaufforderung, Betrag 139,50 €');
 $tPage = http('GET', '/workshop/danke.php?id=WS-2026-004&t=' . $p4['t']);
+check(str_contains($tPage['body'], 'Ödemeniz alındı!') && str_contains($tPage['body'], 'Faturanız <strong class="nowrap">d***@example.org</strong> adresine gönderildi. Lütfen spam klasörü dahil e-posta kutunuzu kontrol edin.'), 'Danke-Seite PayPal: türkischer Text');
 check($tPage['status'] === 200 && str_contains($tPage['body'], 'Zahlung erhalten!') && str_contains($tPage['body'], 'd***@example.org') && !str_contains($tPage['body'], 'deniz@example.org'), 'Danke-Seite nach Zahlung mit maskierter E-Mail');
 $again = json_of(http('POST', '/workshop/capture-order.php', ['json' => $p4 + ['orderID' => $order['orderID'] ?? '']]));
 check(($again['ok'] ?? false) === true && new_mails() === [] && row('WS-2026-004')['rechnung_nr'] === 'RE-WS-2026-004', 'Zweites Capture: keine doppelte Rechnung');
