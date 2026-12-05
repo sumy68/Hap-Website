@@ -30,7 +30,7 @@ Betrifft `datenschutz/index.html`. Der sichtbare Text trifft zu diesen Punkten b
 
 ### PayPal (Workshop-Zahlung)
 
-- Anschrift (22-24 Boulevard Royal, L-2449 Luxemburg) und Garantie für die USA-Übermittlung (Data Privacy Framework bzw. Standardvertragsklauseln) gegen die aktuelle PayPal-Datenschutzerklärung prüfen; die Seite war beim Ergänzen am 05.12.2026 nicht automatisch abrufbar.
+- [x] Erledigt: Anschrift (22-24 Boulevard Royal, L-2449 Luxemburg) geprüft; USA-Übermittlung im Text auf Binding Corporate Rules (Art. 47 DSGVO) gestützt.
 
 ## Workshop 25.12.2026 (`/workshop/`)
 
