@@ -2927,6 +2927,8 @@ main.section.ev-page .ev-card .ev-card__text{
 /* =========================
    HAVE A BREAK – HAVE A ÇAY (/have-a-break-have-a-cay/)
 ========================= */
+main.section.cay-page{ text-align: left; }
+main.section.cay-page h2::after{ display: none; }
 main.section.cay-page h1,
 main.section.cay-page h2,
 main.section.cay-page p{
