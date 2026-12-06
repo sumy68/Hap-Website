@@ -2749,35 +2749,8 @@ main.section.ev-page .ev-card .ev-card__text{
 }
 
 /* =========================
-   BILDUNGSPROGRAMM (Startseite #bildungsprogramm)
+   BILDUNGSPROGRAMM (/projekte/bildungsprogramm/)
 ========================= */
-/* Akzentfarben der folgenden Sections wie vor dem Einfügen beibehalten */
-#bildungsprogramm{ --accent: var(--c-purple); }
-#unser-vorgehen{ --accent: var(--c-turq); }
-#warum{ --accent: var(--c-green); }
-#zahlen{ --accent: var(--c-purple); }
-#helfen{ --accent: var(--c-red); }
-#faq{ --accent: var(--c-turq); }
-#kontakt{ --accent: var(--c-green); }
-
-#bildungsprogramm .section-title{ text-wrap: balance; margin-bottom: 18px; }
-.bp-sub{
-  max-width: 640px;
-  margin: 0 auto 48px;
-  text-align: center;
-  color: var(--muted);
-  font-size: 1.05rem;
-  line-height: 1.6;
-  text-wrap: pretty;
-}
-.bp-layout{
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
-  gap: clamp(32px, 6vw, 88px);
-  align-items: center;
-  max-width: 1000px;
-  margin: 0 auto;
-}
 .bp-list{
   list-style: none;
   margin: 0;
@@ -2807,7 +2780,7 @@ main.section.ev-page .ev-card .ev-card__text{
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, #fff);
 }
-.bp-contact{
+main.section.detail-page .bp-contact{
   margin: 28px 0 0;
   padding-top: 20px;
   border-top: 1px solid var(--line);
@@ -2818,15 +2791,7 @@ main.section.ev-page .ev-card .ev-card__text{
   color: var(--muted);
   text-wrap: pretty;
 }
-.bp-contact__tel{
-  color: var(--accent);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.bp-contact__tel:hover{ text-decoration: underline; }
 
-.bp-flyer{ margin: 0; width: 100%; }
 .bp-tabs{
   display: flex;
   justify-content: center;
@@ -2854,21 +2819,6 @@ main.section.ev-page .ev-card .ev-card__text{
   text-decoration-color: var(--accent);
 }
 .bp-tab:focus-visible{ outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-.bp-panel a{
-  display: block;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  box-shadow: 0 18px 40px rgba(11, 11, 15, .08);
-}
-.bp-panel a:focus-visible{ outline: 2px solid var(--accent); outline-offset: 3px; }
-.bp-panel img{
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-}
 .bp-panel:not([hidden]){ animation: bp-fade .35s ease both; }
 @keyframes bp-fade{ from{ opacity: 0; } to{ opacity: 1; } }
 @media (prefers-reduced-motion: reduce){
@@ -2877,9 +2827,6 @@ main.section.ev-page .ev-card .ev-card__text{
 }
 
 @media (max-width: 820px){
-  .bp-layout{ grid-template-columns: 1fr; gap: 36px; }
-  .bp-sub{ margin-bottom: 32px; }
-  .bp-flyer{ max-width: 320px; margin-inline: auto; }
   .bp-list li{ font-size: 1rem; }
 }
 
@@ -2925,18 +2872,19 @@ main.section.ev-page .ev-card .ev-card__text{
 }
 
 /* =========================
-   HAVE A BREAK – HAVE A ÇAY (/have-a-break-have-a-cay/)
+   DETAILSEITEN (/have-a-break-have-a-cay/, /projekte/bildungsprogramm/)
+   Text links, Flyer rechts; mobil Flyer unter den Eckdaten
 ========================= */
-main.section.cay-page{ text-align: left; }
-main.section.cay-page h2::after{ display: none; }
-main.section.cay-page h1,
-main.section.cay-page h2,
-main.section.cay-page p{
+main.section.detail-page{ text-align: left; }
+main.section.detail-page h2::after{ display: none; }
+main.section.detail-page h1,
+main.section.detail-page h2,
+main.section.detail-page p{
   text-align: left;
   margin-left: 0;
   margin-right: 0;
 }
-.cay-back{
+.detail-back{
   display: inline-block;
   margin-bottom: 32px;
   color: var(--muted);
@@ -2944,8 +2892,8 @@ main.section.cay-page p{
   font-size: .95rem;
   text-decoration: none;
 }
-.cay-back:hover{ color: var(--text); }
-main.section.cay-page .cay-past{
+.detail-back:hover{ color: var(--text); }
+main.section.detail-page .cay-past{
   margin: 0 0 32px;
   padding: 14px 18px;
   border: 1px solid var(--line);
@@ -2954,7 +2902,7 @@ main.section.cay-page .cay-past{
   color: var(--muted);
   font-weight: 600;
 }
-.cay-layout{
+.detail-layout{
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
   grid-template-areas:
@@ -2965,19 +2913,19 @@ main.section.cay-page .cay-past{
   column-gap: clamp(32px, 5vw, 64px);
   align-items: start;
 }
-.cay-intro{ grid-area: intro; }
-.cay-facts-wrap{ grid-area: facts; margin-top: 32px; }
-.cay-flyer{ grid-area: flyer; margin: 0; }
-.cay-signup{ grid-area: signup; margin-top: 36px; }
-.cay-signup[hidden]{ display: none; }
+.detail-intro{ grid-area: intro; }
+.detail-facts{ grid-area: facts; margin-top: 32px; }
+.detail-flyer{ grid-area: flyer; margin: 0; }
+.detail-signup{ grid-area: signup; margin-top: 36px; }
+.detail-signup[hidden]{ display: none; }
 
-main.section.cay-page .cay-sub{
+main.section.detail-page .detail-sub{
   margin: 0 0 24px;
   font-size: 1.2rem;
   font-weight: 600;
   color: var(--muted);
 }
-main.section.cay-page .cay-text{
+main.section.detail-page .detail-text{
   margin: 0;
   max-width: 560px;
   font-size: 1.02rem;
@@ -2995,44 +2943,52 @@ main.section.cay-page .cay-text{
 .cay-map{ white-space: normal; line-height: 1.5; }
 .cay-map:hover{ text-decoration: underline; }
 
-main.section.cay-page .cay-signup h2{ font-size: 1.35rem; margin: 0 0 6px; }
-main.section.cay-page .cay-note{ margin: 0 0 18px; color: var(--muted); }
-.cay-actions{
+main.section.detail-page .detail-signup h2{ font-size: 1.35rem; margin: 0 0 6px; }
+main.section.detail-page .detail-note{ margin: 0 0 18px; color: var(--muted); }
+.detail-actions{
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   gap: 12px;
 }
-.cay-btn-secondary{
+.detail-btn-secondary{
   background: #fff;
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
   box-shadow: none;
 }
 
-.cay-flyer a{
+.detail-flyer a{
   display: block;
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--line);
   box-shadow: 0 18px 40px rgba(11, 11, 15, .08);
 }
-.cay-flyer a:focus-visible{ outline: 2px solid var(--accent); outline-offset: 3px; }
-.cay-flyer img{
+.detail-flyer a:focus-visible{ outline: 2px solid var(--accent); outline-offset: 3px; }
+.detail-flyer img{
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1055 / 1491;
 }
 
 @media (max-width: 820px){
-  .cay-layout{
+  .detail-layout{
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "intro" "facts" "flyer" "signup";
     grid-template-rows: none;
   }
-  .cay-flyer{ width: 100%; max-width: 320px; margin: 36px auto 0; }
+  .detail-flyer{ width: 100%; max-width: 320px; margin: 36px auto 0; }
 }
 @media (max-width: 480px){
-  .cay-actions .btn{ flex: 1 1 100%; }
+  .detail-actions .btn{ flex: 1 1 100%; }
 }
+
+/* Projekte (/projekte/): Karten wie Veranstaltungen, Titel als h2 */
+main.section.ev-page .pj-card h2{
+  text-align: left;
+  margin: 0 0 6px;
+}
+main.section.ev-page .pj-card h2::after{ display: none; }
+.pj-card{ border-top-color: var(--c-purple); }
+.pj-card .ev-card__sub{ margin-bottom: 22px; }

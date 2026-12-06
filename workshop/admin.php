@@ -349,7 +349,7 @@ function ws_admin_login_form(string $error): string
   <input type="hidden" name="action" value="login">
   <label for="pw">Passwort</label>
   <input id="pw" type="password" name="password" required autocomplete="current-password" autofocus>
-  <button class="btn btn--primary" type="submit">Anmelden</button>
+  <button class="btn btn-primary" type="submit">Anmelden</button>
 </form>
 HTML;
 }
@@ -394,7 +394,7 @@ function ws_admin_overview(array $cfg, array $rows, string $csrf, string $flash)
       <tbody>{$tr}</tbody>
     </table>
   </div>
-  <div class="btn-row"><button class="btn btn--primary" type="submit">Änderungen speichern</button></div>
+  <div class="btn-row"><button class="btn btn-primary" type="submit">Änderungen speichern</button></div>
 </form>
 
 <div class="ws-admin__actions">

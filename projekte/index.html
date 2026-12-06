@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Projekte in Ingolstadt – Angebote für Familien, Kinder und Jugendliche | HappINess e. V.</title>
+    <meta
+      name="description"
+      content="Projekte von HappINess e. V. in Ingolstadt: langfristige Angebote für Familien, Kinder und Jugendliche, zum Beispiel das Bildungsprogramm für Familien aus der Türkei."
+    />
+    <link rel="canonical" href="https://happiness-ev.com/projekte/" />
+    <link rel="stylesheet" href="../style.css?v=10" />
+  </head>
+
+  <body data-nav="projekte">
+    <div id="site-header"></div>
+
+    <main class="section ev-page">
+      <div class="container ws-narrow">
+        <section class="ws-intro">
+          <h1 class="ws-title">Projekte</h1>
+          <p class="ws-lead">
+            Langfristige Angebote von HappINess e.&nbsp;V. für Familien, Kinder und
+            Jugendliche in Ingolstadt.
+          </p>
+        </section>
+
+        <section class="ws-block" aria-label="Unsere Projekte">
+          <!-- Wird per JS aus projekte.json befüllt -->
+          <ul class="ev-grid" data-pj-list hidden></ul>
+
+          <div class="ev-empty" data-pj-empty hidden>
+            <p data-pj-empty-text>Aktuell sind keine Projekte eingetragen.</p>
+            <p>
+              Neuigkeiten gibt es auch auf Instagram:
+              <a class="ev-insta" href="https://www.instagram.com/happiness_ev_/" target="_blank" rel="noopener">@happiness_ev_</a>
+            </p>
+          </div>
+
+          <noscript>
+            <ul class="ev-grid">
+              <li>
+                <article class="pillar ev-card ev-card--linked pj-card">
+                  <div class="ev-card__imglink">
+                    <img class="ev-card__img" src="../assets/bildungsprogramm/bildungsprogramm-de.jpg" alt="Flyer Bildungsprogramm für Familien aus der Türkei – HappINess e. V. Ingolstadt" loading="lazy" />
+                  </div>
+                  <h2 class="ev-card__name"><a class="ev-card__link" href="bildungsprogramm/">Bildungsprogramm für Familien aus der Türkei</a></h2>
+                  <p class="ev-card__sub">Information und Unterstützung für Kinder und Jugendliche von 6 bis 18 Jahren</p>
+                  <a class="btn btn-primary ev-card__cta" href="bildungsprogramm/">Mehr erfahren</a>
+                </article>
+              </li>
+            </ul>
+          </noscript>
+        </section>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+    <script src="../main.js?v=10"></script>
+    <script src="projekte.js?v=1" defer></script>
+  </body>
+</html>

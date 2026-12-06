@@ -50,7 +50,7 @@ function ws_render_errors(array $errors): never
 <div class="pillar ws-box ws-box--alert">
   <ul class="ws-errors">{$items}</ul>
   <p class="ws-note">Die hochgeladenen Dateien musst du aus Sicherheitsgründen erneut auswählen.</p>
-  <div class="btn-row"><a class="btn btn--primary" href="./#anmeldung" onclick="if (history.length > 1) { history.back(); return false; }">Zurück zum Formular</a></div>
+  <div class="btn-row"><a class="btn btn-primary" href="./#anmeldung" onclick="if (history.length > 1) { history.back(); return false; }">Zurück zum Formular</a></div>
 </div>
 HTML, 422);
 }
@@ -66,7 +66,7 @@ function ws_render_closed(string $state): never
 <div class="pillar ws-box">
   <p>{$text}</p>
   <p>Fragen? Schreib uns an <a class="ws-contact" href="mailto:info@happiness-ev.com">info@happiness-ev.com</a>.</p>
-  <div class="btn-row"><a class="btn btn--primary" href="./">Zur Workshop-Seite</a></div>
+  <div class="btn-row"><a class="btn btn-primary" href="./">Zur Workshop-Seite</a></div>
 </div>
 HTML, 409);
 }

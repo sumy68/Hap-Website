@@ -70,7 +70,7 @@ $priceNote = $isEarly
     ? '<strong>Frühbucherpreis</strong> – ' . h(ws_early_bird_notice($cfg))
     : 'Regulärer Preis';
 $mockButton = $mode === 'mock'
-    ? '<button class="btn btn--primary" type="button" data-ws-mock-pay>Test-Zahlung ausführen (Dry-Run, kein echtes Geld)</button>'
+    ? '<button class="btn btn-primary" type="button" data-ws-mock-pay>Test-Zahlung ausführen (Dry-Run, kein echtes Geld)</button>'
     : '';
 
 ws_render_page('Bezahlen – Workshop ' . ws_date_de($event['date']), '

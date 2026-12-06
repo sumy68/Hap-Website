@@ -21,7 +21,7 @@ $contacts = '<p class="ws-text">Fragen? / <span lang="tr">Sorularınız mı var?
     . '<a class="ws-contact" href="mailto:info@happiness-ev.com">info@happiness-ev.com</a>'
     . '<a class="ws-contact" href="tel:+4984195169774">Telefon 0841&nbsp;95169774</a>'
     . '</p>';
-$back = '<div class="btn-row"><a class="btn btn--primary" href="./">Zur Workshop-Seite</a></div>';
+$back = '<div class="btn-row"><a class="btn btn-primary" href="./">Zur Workshop-Seite</a></div>';
 
 /**
  * Zweisprachige Danke-Seite: Deutsch oben, Türkisch (lang="tr") darunter, gleich groß, mit Abstand getrennt.
