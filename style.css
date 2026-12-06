@@ -2882,3 +2882,155 @@ main.section.ev-page .ev-card .ev-card__text{
   .bp-flyer{ max-width: 320px; margin-inline: auto; }
   .bp-list li{ font-size: 1rem; }
 }
+
+/* Veranstaltungen: ganze Karte klickbar (Titel-Link mit Overlay) */
+.ev-card--linked{
+  position: relative;
+  transition: transform .5s cubic-bezier(.34, 1.36, .64, 1), box-shadow .5s cubic-bezier(.2, .8, .2, 1);
+}
+.ev-card__link{ color: inherit; text-decoration: none; }
+.ev-card__link::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+.ev-card__link:focus-visible{ outline: none; }
+.ev-card--linked:has(.ev-card__link:focus-visible){
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.ev-card--linked .ev-contact,
+.ev-card--linked .ev-card__cta{ position: relative; z-index: 2; }
+.ev-card--linked:hover{
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(11, 11, 15, .08);
+}
+.ev-card--linked:hover .ev-card__img{ transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce){
+  .ev-card--linked{ transition: none; }
+  .ev-card--linked:hover{ transform: none; }
+  .ev-card--linked:hover .ev-card__img{ transform: none; }
+}
+
+/* Aktiver Navigationspunkt */
+.nav__link[aria-current="page"]{
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--accent);
+}
+
+/* =========================
+   HAVE A BREAK – HAVE A ÇAY (/have-a-break-have-a-cay/)
+========================= */
+main.section.cay-page h1,
+main.section.cay-page h2,
+main.section.cay-page p{
+  text-align: left;
+  margin-left: 0;
+  margin-right: 0;
+}
+.cay-back{
+  display: inline-block;
+  margin-bottom: 32px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: .95rem;
+  text-decoration: none;
+}
+.cay-back:hover{ color: var(--text); }
+main.section.cay-page .cay-past{
+  margin: 0 0 32px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  border-radius: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.cay-layout{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  grid-template-areas:
+    "intro  flyer"
+    "facts  flyer"
+    "signup flyer";
+  grid-template-rows: auto auto 1fr;
+  column-gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+}
+.cay-intro{ grid-area: intro; }
+.cay-facts-wrap{ grid-area: facts; margin-top: 32px; }
+.cay-flyer{ grid-area: flyer; margin: 0; }
+.cay-signup{ grid-area: signup; margin-top: 36px; }
+.cay-signup[hidden]{ display: none; }
+
+main.section.cay-page .cay-sub{
+  margin: 0 0 24px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+main.section.cay-page .cay-text{
+  margin: 0;
+  max-width: 560px;
+  font-size: 1.02rem;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+.ws-facts-grid.cay-facts{ grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.cay-facts .ws-fact{
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 20px;
+}
+.cay-facts .ws-fact dt{ margin: 2px 0 0; }
+.cay-map{ white-space: normal; line-height: 1.5; }
+.cay-map:hover{ text-decoration: underline; }
+
+main.section.cay-page .cay-signup h2{ font-size: 1.35rem; margin: 0 0 6px; }
+main.section.cay-page .cay-note{ margin: 0 0 18px; color: var(--muted); }
+.cay-actions{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+.cay-btn-secondary{
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  box-shadow: none;
+}
+
+.cay-flyer a{
+  display: block;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px rgba(11, 11, 15, .08);
+}
+.cay-flyer a:focus-visible{ outline: 2px solid var(--accent); outline-offset: 3px; }
+.cay-flyer img{
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1055 / 1491;
+}
+
+@media (max-width: 820px){
+  .cay-layout{
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "intro" "facts" "flyer" "signup";
+    grid-template-rows: none;
+  }
+  .cay-flyer{ width: 100%; max-width: 320px; margin: 36px auto 0; }
+}
+@media (max-width: 480px){
+  .cay-actions .btn{ flex: 1 1 100%; }
+}

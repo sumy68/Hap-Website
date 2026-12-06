@@ -8,7 +8,7 @@ date_default_timezone_set('Europe/Berlin');
 mb_internal_encoding('UTF-8');
 
 const WS_ROOT = __DIR__ . '/..';
-const WS_ASSET_VERSION = '7'; // ?v= von style.css/main.js, mit den HTML-Dateien hochzählen
+const WS_ASSET_VERSION = '8'; // ?v= von style.css/main.js, mit den HTML-Dateien hochzählen
 
 require_once __DIR__ . '/registry.php';
 require_once __DIR__ . '/pricing.php';

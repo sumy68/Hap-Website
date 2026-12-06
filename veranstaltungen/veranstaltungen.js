@@ -112,10 +112,21 @@
 
   function renderCard(ev) {
     const parts = dateParts(ev.datum);
-    const card = el("article", "pillar ev-card");
+    const href = resolveLink(ev.link);
+    const card = el("article", href ? "pillar ev-card ev-card--linked" : "pillar ev-card");
 
     const bild = resolveLink(ev.bild);
-    if (bild) {
+    if (bild && href) {
+      /* Mit Unterseite: Klick aufs Bild läuft über das Karten-Overlay */
+      const img = el("img", "ev-card__img");
+      img.src = bild;
+      img.alt = `Flyer ${ev.titel} – Veranstaltung von HappINess e. V. in Ingolstadt`;
+      img.loading = "lazy";
+      img.decoding = "async";
+      const frame = el("div", "ev-card__imglink");
+      frame.append(img);
+      card.append(frame);
+    } else if (bild) {
       const imgLink = el("a", "ev-card__imglink");
       imgLink.href = bild;
       imgLink.target = "_blank";
@@ -138,7 +149,16 @@
     rest.append(parts.monthYear, el("br"), parts.weekday);
     time.append(el("span", "ev-date__day", parts.day), rest);
     date.append(time);
-    card.append(date, el("h3", "ev-card__name", ev.titel));
+    const name = el("h3", "ev-card__name");
+    if (href) {
+      /* Titel-Link mit ::after-Overlay macht die ganze Karte klickbar */
+      const titleLink = el("a", "ev-card__link", ev.titel);
+      titleLink.href = href;
+      name.append(titleLink);
+    } else {
+      name.textContent = ev.titel;
+    }
+    card.append(date, name);
     if (ev.untertitel) card.append(el("p", "ev-card__sub", ev.untertitel));
     if (typeof ev.text === "string" && ev.text.trim()) {
       card.append(el("p", "ev-card__text", ev.text.trim()));
@@ -158,7 +178,6 @@
       .forEach((row) => meta.append(row));
     card.append(meta);
 
-    const href = resolveLink(ev.link);
     if (href) {
       const cta = el("a", "btn btn-primary ev-card__cta", "Details und Anmeldung");
       cta.href = href;

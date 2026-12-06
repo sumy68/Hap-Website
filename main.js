@@ -85,6 +85,18 @@ function initNav() {
 }
 
 /* =========================
+   Aktiver Navigationspunkt (Seite setzt <body data-nav="veranstaltungen">)
+========================= */
+function markActiveNav() {
+  const key = document.body.dataset.nav;
+  if (!key) return;
+  const target = new URL(`${key}/`, SITE_BASE).href;
+  document.querySelectorAll(".nav__link[href]").forEach((link) => {
+    if (link.href === target) link.setAttribute("aria-current", "page");
+  });
+}
+
+/* =========================
    Footer Jahr
 ========================= */
 function setYear() {
@@ -101,6 +113,7 @@ function setYear() {
 
   applyShowUntil();
   initNav();
+  markActiveNav();
   setYear();
 })();
 
