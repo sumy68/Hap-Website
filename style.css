@@ -2698,6 +2698,7 @@ main.section.ev-page .ev-card .ev-card__text{
   flex: 1;
   margin: 0 0 22px;
   display:grid;
+  align-content: start;
   gap: 10px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
