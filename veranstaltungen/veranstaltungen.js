@@ -8,6 +8,7 @@
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
   const HTTP_LINK = /^https?:\/\//i;
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const NBSP = " ";
 
   const list = document.querySelector("[data-ev-list]");
@@ -62,6 +63,46 @@
     return node;
   }
 
+  /* Deutsche Nummer wie "0178 11 26044" -> "+491781126044" */
+  function telHref(phone) {
+    const digits = String(phone || "").replace(/[^\d+]/g, "");
+    if (/^\+\d{6,}$/.test(digits)) return `tel:${digits}`;
+    if (/^0\d{5,}$/.test(digits)) return `tel:+49${digits.slice(1)}`;
+    return null;
+  }
+
+  function anmeldungOf(ev) {
+    const a = ev.anmeldung;
+    if (!a || typeof a !== "object") return null;
+    const email = EMAIL.test(String(a.email || "").trim()) ? String(a.email).trim() : "";
+    const tel = telHref(a.telefon) ? String(a.telefon).trim() : "";
+    return email || tel ? { email, tel } : null;
+  }
+
+  function contactLink(href, text) {
+    const link = el("a", "ev-contact", text);
+    link.href = href;
+    return link;
+  }
+
+  /* Eigene Zeile "Anmeldung": E-Mail und Telefon (Nummer bricht nie um) */
+  function anmeldungRow(anmeldung) {
+    if (!anmeldung) return null;
+    const row = el("div");
+    const dd = el("dd", "ev-meta__contact");
+    if (anmeldung.email) dd.append(contactLink(`mailto:${anmeldung.email}`, anmeldung.email));
+    if (anmeldung.tel) {
+      dd.append(contactLink(telHref(anmeldung.tel), anmeldung.tel.replace(/ /g, NBSP)));
+    }
+    row.append(el("dt", "", "Anmeldung"), dd);
+    return row;
+  }
+
+  function shortDate(iso) {
+    const [y, m, d] = iso.split("-");
+    return `${d}.${m}.${y}`;
+  }
+
   function metaRow(label, value) {
     if (!value) return null;
     const row = el("div");
@@ -75,12 +116,18 @@
 
     const bild = resolveLink(ev.bild);
     if (bild) {
+      const imgLink = el("a", "ev-card__imglink");
+      imgLink.href = bild;
+      imgLink.target = "_blank";
+      imgLink.rel = "noopener";
+      imgLink.setAttribute("aria-label", `Flyer „${ev.titel}“ in voller Größe öffnen (neuer Tab)`);
       const img = el("img", "ev-card__img");
       img.src = bild;
-      img.alt = `${ev.titel} – Veranstaltung von HappINess e. V. in Ingolstadt`;
+      img.alt = `Flyer ${ev.titel} – Veranstaltung von HappINess e. V. in Ingolstadt`;
       img.loading = "lazy";
       img.decoding = "async";
-      card.append(img);
+      imgLink.append(img);
+      card.append(imgLink);
     }
 
     const date = el("p", "ev-date");
@@ -93,6 +140,11 @@
     date.append(time);
     card.append(date, el("h3", "ev-card__name", ev.titel));
     if (ev.untertitel) card.append(el("p", "ev-card__sub", ev.untertitel));
+    if (typeof ev.text === "string" && ev.text.trim()) {
+      card.append(el("p", "ev-card__text", ev.text.trim()));
+    }
+
+    const anmeldung = anmeldungOf(ev);
 
     const meta = el("dl", "ev-meta");
     [
@@ -100,6 +152,7 @@
       metaRow("Ort", ev.ort),
       metaRow("Referent", ev.referent),
       metaRow("Preis", ev.preis_text),
+      anmeldungRow(anmeldung),
     ]
       .filter(Boolean)
       .forEach((row) => meta.append(row));
@@ -110,6 +163,12 @@
       const cta = el("a", "btn btn-primary ev-card__cta", "Details und Anmeldung");
       cta.href = href;
       cta.setAttribute("aria-label", `Details und Anmeldung: ${ev.titel}`);
+      card.append(cta);
+    } else if (anmeldung && anmeldung.email) {
+      const subject = `Anmeldung ${ev.titel} ${shortDate(ev.datum)}`;
+      const cta = el("a", "btn btn-primary ev-card__cta", "Per E-Mail anmelden");
+      cta.href = `mailto:${anmeldung.email}?subject=${encodeURIComponent(subject)}`;
+      cta.setAttribute("aria-label", `Per E-Mail anmelden: ${ev.titel}`);
       card.append(cta);
     }
 

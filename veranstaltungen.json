@@ -1,5 +1,17 @@
 [
   {
+    "titel": "Have a Break – Have a Çay",
+    "untertitel": "Tee-Nachmittag für Frauen zum Jahresausklang",
+    "text": "Kurz vor Weihnachten treffen wir uns ein letztes Mal in diesem Jahr bei Tee, guten Gesprächen und vorweihnachtlicher Stimmung.",
+    "datum": "2026-12-18",
+    "uhrzeit": "16:30–18:30 Uhr",
+    "ort": "HappINess e. V., Münzbergstr. 8, 85049 Ingolstadt",
+    "bild": "/assets/events/cay-2026-12-18.jpg",
+    "link": "",
+    "anmeldung": { "email": "info@happiness-ev.com", "telefon": "0178 11 26044" },
+    "anzeigen_bis": "2026-12-18"
+  },
+  {
     "titel": "İlişkilerde Denge, Yaşamda Güç",
     "untertitel": "Workshop mit Serhat Yabancı",
     "datum": "2026-12-25",
