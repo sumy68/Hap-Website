@@ -2992,3 +2992,6 @@ main.section.ev-page .pj-card h2{
 main.section.ev-page .pj-card h2::after{ display: none; }
 .pj-card{ border-top-color: var(--c-purple); }
 .pj-card .ev-card__sub{ margin-bottom: 22px; }
+
+/* Startseite: Hinweis Bildungsprogramm mit Abstand zum grauen Abschnitt darüber */
+#was-wir-tun + .ws-teaser{ margin-top: 28px; }
